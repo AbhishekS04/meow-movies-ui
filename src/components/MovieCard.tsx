@@ -16,7 +16,6 @@ import { useRef, useState, useCallback, useEffect, memo } from "react";
 import { m } from "motion/react";
 import type { Movie } from "@/data/movies";
 import { MovieImage } from "@/components/MovieImage";
-import { Capacitor } from "@capacitor/core";
 import { toggleWatchlist, useIsInWatchlist } from "@/lib/watchlist";
 import {
   markWatchStarted,
@@ -81,10 +80,9 @@ function formatRemainingTime(runtimeStr: string, progress: number, isTV: boolean
   return `${remaining}m left`;
 }
 
-function isTouchDevice(): boolean {
+function isTouchOnlyDevice(): boolean {
   if (typeof window === "undefined") return false;
-  if (Capacitor.isNativePlatform()) return true;
-  return window.matchMedia?.("(hover: none)")?.matches ?? false;
+  return !(window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches ?? true);
 }
 
 // ── Main MovieCard ────────────────────────────────────────────────────────────
@@ -112,10 +110,14 @@ export const MovieCard = memo(function MovieCard({
   const tvSearchParams =
     isTV && movie.lastSeason ? { s: movie.lastSeason, e: movie.lastEpisode || 1 } : undefined;
 
-  const { isWebDesktopExperience, setPreviewArtwork, setTrailerPlaying } = useAmeActions();
+  const { setPreviewArtwork, setTrailerPlaying } = useAmeActions();
   const [touchOnly, setTouchOnly] = useState(false);
   useEffect(() => {
-    if (isTouchDevice()) setTouchOnly(true);
+    const sync = () => setTouchOnly(isTouchOnlyDevice());
+    sync();
+    const mq = window.matchMedia?.("(hover: hover) and (pointer: fine)");
+    mq?.addEventListener("change", sync);
+    return () => mq?.removeEventListener("change", sync);
   }, []);
   const [hovered, setHovered] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
@@ -549,8 +551,8 @@ export const MovieCard = memo(function MovieCard({
     </Dialog>
   ) : null;
 
-  // Keep Capacitor native APK & touch devices lean — skip PreviewCard hover popup
-  if (!isWebDesktopExperience || touchOnly) {
+  // Keep touch devices lean — use Quick View modal instead of PreviewCard hover popup
+  if (touchOnly) {
     return (
       <>
         {baseCardContent}

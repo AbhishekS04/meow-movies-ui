@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { m } from "motion/react";
 import { Home, Compass, Search, Bookmark, Users } from "lucide-react";
-import { triggerHaptic } from "@/lib/mobile-bridge";
 import { useLiquidDockPhysics } from "@/hooks/useLiquidDockPhysics";
 
 const ITEMS = [
@@ -24,15 +23,10 @@ export function BottomNav() {
     (index: number) => {
       const item = ITEMS[index];
       if (!item) return;
-      void triggerHaptic();
       void navigate({ to: item.to });
     },
     [navigate],
   );
-
-  const handleHoverTabChange = useCallback(() => {
-    void triggerHaptic();
-  }, []);
 
   const {
     trackRef,
@@ -51,7 +45,6 @@ export function BottomNav() {
     activeIndex,
     tabCount: ITEMS.length,
     onSelectIndex: handleSelectIndex,
-    onHoverTabChange: handleHoverTabChange,
   });
 
   if (isTheaterRoute) return null;
@@ -103,7 +96,6 @@ export function BottomNav() {
               ref={setTabRef(idx)}
               to={to}
               draggable={false}
-              onClick={() => void triggerHaptic()}
               className={`relative z-10 flex flex-col items-center justify-center gap-0.5 px-4 py-1.5 rounded-full min-w-[54px] transition-colors duration-150 ${
                 active ? "text-white" : "text-white/65 hover:text-white/90"
               }`}

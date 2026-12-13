@@ -1,8 +1,9 @@
 import { MOVIES, type Movie } from "@/data/movies";
 import { detailCache, singleFlight } from "@/lib/app-cache";
 import { tmdb } from "@/lib/tmdb";
+import { isTmdbAvailable } from "@/lib/tmdb-health";
 import { genreIdsToNames, genreNamesToIds, normalizeGenreName } from "@/lib/genres";
-import { hasConfiguredBackend } from "@/lib/backend";
+import { apiFetch, hasConfiguredBackend } from "@/lib/backend";
 import { mergeCandidatePools, rankItemRecommendations, rankPersonalizedFeed } from "./engine";
 import { normalizeLanguageCode } from "./taste-profile";
 import type {
@@ -193,7 +194,7 @@ export async function fetchDiscoverCandidates(opts: {
   minVotes?: number;
   page?: number;
 }): Promise<RecommendationCandidate[]> {
-  if (typeof window === "undefined" && !hasConfiguredBackend()) return [];
+  if (!isTmdbAvailable()) return [];
   const today = new Date().toISOString().slice(0, 10);
   const genreIds = opts.genreIds?.length
     ? opts.genreIds
@@ -249,7 +250,7 @@ export async function fetchItemRecommendationBundle(
     const again = detailCache.get(cacheKey)?.data as ItemRecommendationBundle | undefined;
     if (again) return again;
 
-    if (typeof window === "undefined" && !hasConfiguredBackend()) {
+    if (!isTmdbAvailable()) {
       const localSeed = MOVIES.find((m) => m.id === id && (m.mediaType ?? "movie") === mediaType);
       if (!localSeed) return null;
       const seed = movieToCandidate(localSeed, "catalog", 0);
@@ -381,17 +382,24 @@ export async function getItemRecommendations(opts: {
   } = opts;
 
   let bundle: ItemRecommendationBundle | null = null;
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" || hasConfiguredBackend()) {
     try {
-      const res = await fetch(
-        `/api/recommendations?id=${encodeURIComponent(id)}&type=${mediaType}`,
-        { signal: AbortSignal.timeout(7_000), headers: { accept: "application/json" } },
-      );
+      const path = `/api/recommendations?id=${encodeURIComponent(id)}&type=${mediaType}`;
+      const res =
+        typeof window !== "undefined"
+          ? await fetch(path, {
+              signal: AbortSignal.timeout(7_000),
+              headers: { accept: "application/json" },
+            })
+          : await apiFetch(path, {
+              signal: AbortSignal.timeout(7_000),
+              headers: { accept: "application/json" },
+            });
       if (res.ok) {
         bundle = (await res.json()) as ItemRecommendationBundle;
       }
     } catch {
-      // Fallback to direct client TMDB / local catalog below
+      // Fallback to direct TMDB / local catalog below
     }
   }
 
@@ -444,7 +452,7 @@ export async function loadPersonalizedRows(
       language?: string,
     ): Promise<RecommendationCandidate[]> => {
       const genreIds = genreNamesToIds(genres, mediaType);
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" || hasConfiguredBackend()) {
         try {
           const sp = new URLSearchParams({
             mode: "discover",
@@ -452,10 +460,17 @@ export async function loadPersonalizedRows(
           });
           if (genreIds.length) sp.set("genres", genreIds.slice(0, 2).join(","));
           if (language && language !== "en") sp.set("lang", language);
-          const res = await fetch(`/api/recommendations?${sp.toString()}`, {
-            signal: AbortSignal.timeout(7_000),
-            headers: { accept: "application/json" },
-          });
+          const path = `/api/recommendations?${sp.toString()}`;
+          const res =
+            typeof window !== "undefined"
+              ? await fetch(path, {
+                  signal: AbortSignal.timeout(7_000),
+                  headers: { accept: "application/json" },
+                })
+              : await apiFetch(path, {
+                  signal: AbortSignal.timeout(7_000),
+                  headers: { accept: "application/json" },
+                });
           if (res.ok) {
             const data = (await res.json()) as { candidates?: RecommendationCandidate[] };
             if (data.candidates?.length) return data.candidates;

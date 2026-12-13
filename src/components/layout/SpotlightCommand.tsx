@@ -14,6 +14,7 @@ import {
   Star,
   ArrowRight,
   Loader2,
+  X,
 } from "lucide-react";
 import {
   Command,
@@ -380,10 +381,18 @@ export function SpotlightCommand() {
             />
             {searching && (
               <Loader2
-                className="mr-4 h-4 w-4 animate-spin shrink-0"
+                className="mr-2 sm:mr-4 h-4 w-4 animate-spin shrink-0"
                 style={{ color: palette.liftedHex }}
               />
             )}
+            <button
+              type="button"
+              onClick={() => setSpotlightOpen(false)}
+              aria-label="Close"
+              className="sm:hidden mr-2.5 h-8 w-8 grid place-items-center rounded-full bg-white/[0.08] text-white/75 hover:text-white active:scale-95 transition shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
           <CommandPanel className="bg-transparent border-white/10">
             <CommandEmpty className="text-white/55 text-sm">
@@ -514,7 +523,7 @@ export function SpotlightCommand() {
             </CommandList>
           </CommandPanel>
           <CommandFooter className="border-white/10 bg-black/30 text-white/55">
-            <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-3">
               <span className="inline-flex items-center gap-1">
                 <Kbd className="bg-white/10 text-white/80">↑↓</Kbd> Navigate
               </span>

@@ -254,7 +254,7 @@ function HeroSlide({
         <button
           type="button"
           onClick={onMuteToggle}
-          className="absolute bottom-28 right-4 sm:bottom-32 sm:right-10 z-30 h-10 w-10 grid place-items-center rounded-full glass-puck text-white transition-all duration-200 hover:scale-110 cursor-pointer"
+          className="absolute bottom-24 right-4 sm:bottom-28 sm:right-10 z-30 h-10 w-10 grid place-items-center rounded-full glass-puck text-white transition-all duration-200 hover:scale-110 cursor-pointer"
           aria-label={muted ? "Unmute trailer" : "Mute trailer"}
         >
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -461,7 +461,11 @@ export function HeroBanner({ compactTop = false }: { compactTop?: boolean } = {}
   return (
     <section
       ref={sectionRef}
-      className="relative h-[86vh] sm:h-[92vh] min-h-[560px] w-full overflow-hidden"
+      className={`relative w-full overflow-hidden touch-pan-y ${
+        compactTop
+          ? "h-[64svh] sm:h-[74svh] min-h-[360px]"
+          : "h-[calc(100svh-5.25rem)] sm:h-[88svh] lg:h-[92dvh] min-h-[460px]"
+      }`}
       style={{
         marginTop: compactTop ? "0px" : "calc(-4.5rem - var(--safe-top))",
       }}
@@ -529,7 +533,9 @@ export function HeroBanner({ compactTop = false }: { compactTop?: boolean } = {}
         className={`relative z-20 h-full flex flex-col justify-end px-5 md:px-12 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCinemaWatching
             ? "pb-10 sm:pb-12 md:pb-14 max-w-2xl"
-            : "pb-16 sm:pb-24 md:pb-28 max-w-4xl"
+            : compactTop
+              ? "pb-14 sm:pb-20 md:pb-24 max-w-4xl"
+              : "pb-24 sm:pb-24 md:pb-28 max-w-4xl"
         }`}
         style={{
           paddingTop: compactTop ? "1.5rem" : "calc(5rem + var(--safe-top) + 1rem)",

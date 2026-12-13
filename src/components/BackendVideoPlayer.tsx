@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Maximize2, Minimize2, Play, Pause, RefreshCw, Tv } from "lucide-react";
+import { Loader2, Maximize2, Minimize2, Play, Pause, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPublicPlayerOrigin } from "@/lib/backend";
 
@@ -16,6 +16,7 @@ export interface BackendVideoPlayerProps {
   onRetry?: () => void;
   onEmbedPlay?: (posSec?: number, durSec?: number) => void;
   onEmbedPause?: (posSec?: number, durSec?: number) => void;
+  onEmbedEnded?: () => void;
   onPlayerReady?: () => void;
   onPlayerError?: (message: string) => void;
 }
@@ -33,9 +34,9 @@ export function BackendVideoPlayer({
   backdrop,
   poster,
   partyMode = false,
-  onRetry,
   onEmbedPlay,
   onEmbedPause,
+  onEmbedEnded,
   onPlayerReady,
   onPlayerError,
 }: BackendVideoPlayerProps) {
@@ -45,7 +46,6 @@ export function BackendVideoPlayer({
 
   const playerOrigin = getPublicPlayerOrigin();
   const [iframeLoaded, setIframeLoaded] = useState(false);
-  const [reloadNonce, setReloadNonce] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [demoPlaying, setDemoPlaying] = useState(false);
 
@@ -63,10 +63,9 @@ export function BackendVideoPlayer({
     }
     if (imdbId) params.set("imdbId", imdbId);
     if (partyMode) params.set("party", "1");
-    if (reloadNonce > 0) params.set("_r", String(reloadNonce));
     const qs = params.toString();
     return qs ? `${base}?${qs}` : base;
-  }, [playerOrigin, mediaType, id, title, season, episode, imdbId, partyMode, reloadNonce]);
+  }, [playerOrigin, mediaType, id, title, season, episode, imdbId, partyMode]);
 
   useEffect(() => {
     setIframeLoaded(false);
@@ -99,6 +98,8 @@ export function BackendVideoPlayer({
         onEmbedPlay?.(data.currentTime, data.duration);
       } else if (data.type === "paused") {
         onEmbedPause?.(data.currentTime, data.duration);
+      } else if (data.type === "ended") {
+        onEmbedEnded?.();
       } else if (data.type === "error" && data.message) {
         onPlayerError?.(data.message);
       }
@@ -106,7 +107,7 @@ export function BackendVideoPlayer({
 
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [playerOrigin, onEmbedPlay, onEmbedPause, onPlayerReady, onPlayerError]);
+  }, [playerOrigin, onEmbedPlay, onEmbedPause, onEmbedEnded, onPlayerReady, onPlayerError]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -130,21 +131,6 @@ export function BackendVideoPlayer({
     }
   }, []);
 
-  const handleReload = useCallback(() => {
-    if (iframeRef.current?.contentWindow && playerOrigin) {
-      try {
-        iframeRef.current.contentWindow.postMessage(
-          { target: "meow-player", type: "retry" },
-          new URL(playerOrigin).origin,
-        );
-      } catch {
-        /* fallback to iframe reload */
-      }
-    }
-    setReloadNonce((n) => n + 1);
-    onRetry?.();
-  }, [playerOrigin, onRetry]);
-
   // Keyboard shortcut: F for fullscreen
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -163,12 +149,15 @@ export function BackendVideoPlayer({
   // ── Live Hosted Player (served by meow-movies-backend) ──────────────────────
   if (embedSrc) {
     return (
-      <div
-        ref={containerRef}
-        className="relative w-full aspect-video bg-black rounded-xl overflow-hidden group"
-      >
+      <div ref={containerRef} className="relative w-full overflow-visible">
+        {/* Deterministic 46px header + exact 16:9 video frame height without JS resize loops */}
+        <div className="w-full pointer-events-none" aria-hidden="true">
+          <div className="h-[46px]" />
+          <div className="w-full aspect-video" />
+        </div>
+
         {!iframeLoaded && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-black/90">
+          <div className="absolute inset-x-0 top-[46px] bottom-0 z-10 grid place-items-center bg-black/90 rounded-2xl border border-white/15">
             <div className="flex flex-col items-center gap-3 text-center px-4">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-xs text-white/70">Connecting to playback engine…</p>
@@ -181,39 +170,12 @@ export function BackendVideoPlayer({
           key={embedSrc}
           src={embedSrc}
           title={title}
-          className="w-full h-full border-0"
+          className="absolute inset-0 w-full h-full border-0 block bg-transparent overflow-hidden"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen
           referrerPolicy="origin"
           onLoad={() => setIframeLoaded(true)}
         />
-
-        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-          <Button
-            type="button"
-            size="icon"
-            variant="secondary"
-            className="h-8 w-8 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/15"
-            onClick={handleReload}
-            title="Reload player"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="secondary"
-            className="h-8 w-8 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/15"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? "Exit fullscreen" : "Fullscreen (F)"}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </Button>
-        </div>
       </div>
     );
   }

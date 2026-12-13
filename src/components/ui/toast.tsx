@@ -74,8 +74,8 @@ function Toasts({
         className={cn(
           "fixed z-60 mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
           // Vertical positioning
-          "data-[position*=top]:top-(--toast-inset)",
-          "data-[position*=bottom]:bottom-(--toast-inset)",
+          "data-[position*=top]:top-[calc(var(--toast-inset)+var(--safe-top))]",
+          "data-[position*=bottom]:bottom-(--toast-inset) max-sm:data-[position*=bottom]:bottom-[calc(5.25rem+var(--safe-bottom))]",
           // Horizontal positioning
           "data-[position*=left]:left-(--toast-inset)",
           "data-[position*=right]:right-(--toast-inset)",

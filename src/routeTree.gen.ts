@@ -28,9 +28,16 @@ import { Route as TvIdRouteImport } from './routes/tv.$id'
 import { Route as PartyCodeRouteImport } from './routes/party.$code'
 import { Route as MovieIdRouteImport } from './routes/movie.$id'
 import { Route as GenresSlugRouteImport } from './routes/genres.$slug'
+import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiRuntimeConfigRouteImport } from './routes/api/runtime-config'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as WatchTvIdRouteImport } from './routes/watch.tv.$id'
+import { Route as ApiTvIdRouteImport } from './routes/api/tv/$id'
+import { Route as ApiTmdbSplatRouteImport } from './routes/api/tmdb/$'
+import { Route as ApiTmdbImgSplatRouteImport } from './routes/api/tmdb-img/$'
+import { Route as ApiMovieIdRouteImport } from './routes/api/movie/$id'
+import { Route as ApiCatalogPreloadRouteImport } from './routes/api/catalog/preload'
+import { Route as ApiCatalogBrowseRouteImport } from './routes/api/catalog/browse'
 
 const TvShowsRoute = TvShowsRouteImport.update({
   id: '/tv-shows',
@@ -127,6 +134,11 @@ const GenresSlugRoute = GenresSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => GenresRoute,
 } as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRuntimeConfigRoute = ApiRuntimeConfigRouteImport.update({
   id: '/api/runtime-config',
   path: '/api/runtime-config',
@@ -140,6 +152,36 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 const WatchTvIdRoute = WatchTvIdRouteImport.update({
   id: '/watch/tv/$id',
   path: '/watch/tv/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTvIdRoute = ApiTvIdRouteImport.update({
+  id: '/api/tv/$id',
+  path: '/api/tv/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTmdbSplatRoute = ApiTmdbSplatRouteImport.update({
+  id: '/api/tmdb/$',
+  path: '/api/tmdb/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTmdbImgSplatRoute = ApiTmdbImgSplatRouteImport.update({
+  id: '/api/tmdb-img/$',
+  path: '/api/tmdb-img/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMovieIdRoute = ApiMovieIdRouteImport.update({
+  id: '/api/movie/$id',
+  path: '/api/movie/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCatalogPreloadRoute = ApiCatalogPreloadRouteImport.update({
+  id: '/api/catalog/preload',
+  path: '/api/catalog/preload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCatalogBrowseRoute = ApiCatalogBrowseRouteImport.update({
+  id: '/api/catalog/browse',
+  path: '/api/catalog/browse',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -159,12 +201,19 @@ export interface FileRoutesByFullPath {
   '/tv-shows': typeof TvShowsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/runtime-config': typeof ApiRuntimeConfigRoute
+  '/api/search': typeof ApiSearchRoute
   '/genres/$slug': typeof GenresSlugRoute
   '/movie/$id': typeof MovieIdRoute
   '/party/$code': typeof PartyCodeRoute
   '/tv/$id': typeof TvIdRoute
   '/watch/$id': typeof WatchIdRoute
   '/party/': typeof PartyIndexRoute
+  '/api/catalog/browse': typeof ApiCatalogBrowseRoute
+  '/api/catalog/preload': typeof ApiCatalogPreloadRoute
+  '/api/movie/$id': typeof ApiMovieIdRoute
+  '/api/tmdb-img/$': typeof ApiTmdbImgSplatRoute
+  '/api/tmdb/$': typeof ApiTmdbSplatRoute
+  '/api/tv/$id': typeof ApiTvIdRoute
   '/watch/tv/$id': typeof WatchTvIdRoute
 }
 export interface FileRoutesByTo {
@@ -182,12 +231,19 @@ export interface FileRoutesByTo {
   '/tv-shows': typeof TvShowsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/runtime-config': typeof ApiRuntimeConfigRoute
+  '/api/search': typeof ApiSearchRoute
   '/genres/$slug': typeof GenresSlugRoute
   '/movie/$id': typeof MovieIdRoute
   '/party/$code': typeof PartyCodeRoute
   '/tv/$id': typeof TvIdRoute
   '/watch/$id': typeof WatchIdRoute
   '/party': typeof PartyIndexRoute
+  '/api/catalog/browse': typeof ApiCatalogBrowseRoute
+  '/api/catalog/preload': typeof ApiCatalogPreloadRoute
+  '/api/movie/$id': typeof ApiMovieIdRoute
+  '/api/tmdb-img/$': typeof ApiTmdbImgSplatRoute
+  '/api/tmdb/$': typeof ApiTmdbSplatRoute
+  '/api/tv/$id': typeof ApiTvIdRoute
   '/watch/tv/$id': typeof WatchTvIdRoute
 }
 export interface FileRoutesById {
@@ -207,12 +263,19 @@ export interface FileRoutesById {
   '/tv-shows': typeof TvShowsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/runtime-config': typeof ApiRuntimeConfigRoute
+  '/api/search': typeof ApiSearchRoute
   '/genres/$slug': typeof GenresSlugRoute
   '/movie/$id': typeof MovieIdRoute
   '/party/$code': typeof PartyCodeRoute
   '/tv/$id': typeof TvIdRoute
   '/watch/$id': typeof WatchIdRoute
   '/party/': typeof PartyIndexRoute
+  '/api/catalog/browse': typeof ApiCatalogBrowseRoute
+  '/api/catalog/preload': typeof ApiCatalogPreloadRoute
+  '/api/movie/$id': typeof ApiMovieIdRoute
+  '/api/tmdb-img/$': typeof ApiTmdbImgSplatRoute
+  '/api/tmdb/$': typeof ApiTmdbSplatRoute
+  '/api/tv/$id': typeof ApiTvIdRoute
   '/watch/tv/$id': typeof WatchTvIdRoute
 }
 export interface FileRouteTypes {
@@ -233,12 +296,19 @@ export interface FileRouteTypes {
     | '/tv-shows'
     | '/api/$'
     | '/api/runtime-config'
+    | '/api/search'
     | '/genres/$slug'
     | '/movie/$id'
     | '/party/$code'
     | '/tv/$id'
     | '/watch/$id'
     | '/party/'
+    | '/api/catalog/browse'
+    | '/api/catalog/preload'
+    | '/api/movie/$id'
+    | '/api/tmdb-img/$'
+    | '/api/tmdb/$'
+    | '/api/tv/$id'
     | '/watch/tv/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -256,12 +326,19 @@ export interface FileRouteTypes {
     | '/tv-shows'
     | '/api/$'
     | '/api/runtime-config'
+    | '/api/search'
     | '/genres/$slug'
     | '/movie/$id'
     | '/party/$code'
     | '/tv/$id'
     | '/watch/$id'
     | '/party'
+    | '/api/catalog/browse'
+    | '/api/catalog/preload'
+    | '/api/movie/$id'
+    | '/api/tmdb-img/$'
+    | '/api/tmdb/$'
+    | '/api/tv/$id'
     | '/watch/tv/$id'
   id:
     | '__root__'
@@ -280,12 +357,19 @@ export interface FileRouteTypes {
     | '/tv-shows'
     | '/api/$'
     | '/api/runtime-config'
+    | '/api/search'
     | '/genres/$slug'
     | '/movie/$id'
     | '/party/$code'
     | '/tv/$id'
     | '/watch/$id'
     | '/party/'
+    | '/api/catalog/browse'
+    | '/api/catalog/preload'
+    | '/api/movie/$id'
+    | '/api/tmdb-img/$'
+    | '/api/tmdb/$'
+    | '/api/tv/$id'
     | '/watch/tv/$id'
   fileRoutesById: FileRoutesById
 }
@@ -305,9 +389,16 @@ export interface RootRouteChildren {
   TvShowsRoute: typeof TvShowsRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiRuntimeConfigRoute: typeof ApiRuntimeConfigRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   MovieIdRoute: typeof MovieIdRoute
   TvIdRoute: typeof TvIdRoute
   WatchIdRoute: typeof WatchIdRoute
+  ApiCatalogBrowseRoute: typeof ApiCatalogBrowseRoute
+  ApiCatalogPreloadRoute: typeof ApiCatalogPreloadRoute
+  ApiMovieIdRoute: typeof ApiMovieIdRoute
+  ApiTmdbImgSplatRoute: typeof ApiTmdbImgSplatRoute
+  ApiTmdbSplatRoute: typeof ApiTmdbSplatRoute
+  ApiTvIdRoute: typeof ApiTvIdRoute
   WatchTvIdRoute: typeof WatchTvIdRoute
 }
 
@@ -446,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GenresSlugRouteImport
       parentRoute: typeof GenresRoute
     }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/runtime-config': {
       id: '/api/runtime-config'
       path: '/api/runtime-config'
@@ -465,6 +563,48 @@ declare module '@tanstack/react-router' {
       path: '/watch/tv/$id'
       fullPath: '/watch/tv/$id'
       preLoaderRoute: typeof WatchTvIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tv/$id': {
+      id: '/api/tv/$id'
+      path: '/api/tv/$id'
+      fullPath: '/api/tv/$id'
+      preLoaderRoute: typeof ApiTvIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tmdb/$': {
+      id: '/api/tmdb/$'
+      path: '/api/tmdb/$'
+      fullPath: '/api/tmdb/$'
+      preLoaderRoute: typeof ApiTmdbSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tmdb-img/$': {
+      id: '/api/tmdb-img/$'
+      path: '/api/tmdb-img/$'
+      fullPath: '/api/tmdb-img/$'
+      preLoaderRoute: typeof ApiTmdbImgSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/movie/$id': {
+      id: '/api/movie/$id'
+      path: '/api/movie/$id'
+      fullPath: '/api/movie/$id'
+      preLoaderRoute: typeof ApiMovieIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/catalog/preload': {
+      id: '/api/catalog/preload'
+      path: '/api/catalog/preload'
+      fullPath: '/api/catalog/preload'
+      preLoaderRoute: typeof ApiCatalogPreloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/catalog/browse': {
+      id: '/api/catalog/browse'
+      path: '/api/catalog/browse'
+      fullPath: '/api/catalog/browse'
+      preLoaderRoute: typeof ApiCatalogBrowseRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -509,9 +649,16 @@ const rootRouteChildren: RootRouteChildren = {
   TvShowsRoute: TvShowsRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiRuntimeConfigRoute: ApiRuntimeConfigRoute,
+  ApiSearchRoute: ApiSearchRoute,
   MovieIdRoute: MovieIdRoute,
   TvIdRoute: TvIdRoute,
   WatchIdRoute: WatchIdRoute,
+  ApiCatalogBrowseRoute: ApiCatalogBrowseRoute,
+  ApiCatalogPreloadRoute: ApiCatalogPreloadRoute,
+  ApiMovieIdRoute: ApiMovieIdRoute,
+  ApiTmdbImgSplatRoute: ApiTmdbImgSplatRoute,
+  ApiTmdbSplatRoute: ApiTmdbSplatRoute,
+  ApiTvIdRoute: ApiTvIdRoute,
   WatchTvIdRoute: WatchTvIdRoute,
 }
 export const routeTree = rootRouteImport

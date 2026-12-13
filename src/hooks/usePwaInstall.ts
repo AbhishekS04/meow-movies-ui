@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from "react";
-import { Capacitor } from "@capacitor/core";
+import { useState, useEffect } from "react";
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -12,12 +11,6 @@ export function usePwaInstall() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    // The native app is installed by definition; never show a PWA install prompt.
-    if (Capacitor.isNativePlatform()) {
-      setIsInstalled(true);
-      return;
-    }
 
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||

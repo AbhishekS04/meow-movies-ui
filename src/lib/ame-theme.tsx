@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Capacitor } from "@capacitor/core";
 import {
   DEFAULT_ARTWORK_PALETTE,
   useArtworkPalette,
@@ -98,7 +97,7 @@ function getDefaultGlassConfig(): GlassConfig {
   if (typeof window === "undefined") {
     return GLASS_PRESETS["liquid-prism"].config;
   }
-  // On native Android WebView, reduced-motion/transparency, or very low-core devices,
+  // On reduced-motion/transparency or very low-core devices,
   // SVG feDisplacementMap + heavy backdrop-filter degrades scroll fps. Default to Fast Translucent.
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   const reducedTransparency =
@@ -108,7 +107,7 @@ function getDefaultGlassConfig(): GlassConfig {
     typeof navigator.hardwareConcurrency === "number" &&
     navigator.hardwareConcurrency <= 2;
 
-  if (Capacitor.isNativePlatform() || reducedMotion || reducedTransparency || lowCores) {
+  if (reducedMotion || reducedTransparency || lowCores) {
     return GLASS_PRESETS.performance.config;
   }
   return GLASS_PRESETS["liquid-prism"].config;
@@ -176,7 +175,7 @@ export function AmeThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const isWebDesktopExperience = !Capacitor.isNativePlatform() && isDesktopViewport;
+  const isWebDesktopExperience = isDesktopViewport;
 
   const setActiveArtwork = useCallback((src: string | undefined) => {
     setArtworkSrc(src);
@@ -260,9 +259,8 @@ export function AmeThemeProvider({ children }: { children: ReactNode }) {
     root.setProperty("--glass-lens-depth", String(glassConfig.refractionDepth));
   }, [glassConfig]);
 
-  // Global Spotlight Cmd+K / Ctrl+K shortcut
+  // Global Spotlight Cmd+K / Ctrl+K shortcut (works across desktop, tablet keyboards, and PWA)
   useEffect(() => {
-    if (!isWebDesktopExperience) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -279,7 +277,7 @@ export function AmeThemeProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isWebDesktopExperience]);
+  }, []);
 
   const actionsValue = useMemo<AmeActionsContextValue>(
     () => ({

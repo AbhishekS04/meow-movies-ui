@@ -5,7 +5,6 @@ import { useAmeGlass } from "@/lib/ame-theme";
 import { LiquidGlassPanel } from "@/components/ui/LiquidGlassPanel";
 import { DockIcon, type DockIconKey } from "@/components/layout/DockIcons";
 import { useLiquidDockPhysics } from "@/hooks/useLiquidDockPhysics";
-import { triggerHaptic } from "@/lib/mobile-bridge";
 
 /**
  * MacDock — Floating frosted LiquidGlass navigation capsule with pure white icons,
@@ -35,11 +34,12 @@ export function MacDock() {
       rafId = requestAnimationFrame(() => {
         rafId = 0;
         const y = window.scrollY;
-        // Gently tuck dock only when actively scrolling down past hero; reveal immediately on scroll up
-        if (y > 260 && y > lastY + 18) {
-          setHiddenOnScroll(true);
-        } else if (y < lastY - 10 || y < 120) {
+        const nearBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 40;
+        // Gently tuck dock only when actively scrolling down past hero; reveal on scroll up, top, or bottom
+        if (nearBottom || y < lastY - 10 || y < 120) {
           setHiddenOnScroll(false);
+        } else if (y > 260 && y > lastY + 18) {
+          setHiddenOnScroll(true);
         }
         lastY = y;
       });
@@ -101,15 +101,10 @@ export function MacDock() {
     (index: number) => {
       const target = tabs[index];
       if (!target) return;
-      void triggerHaptic();
       void navigate({ to: target.to });
     },
     [navigate, tabs],
   );
-
-  const handleHoverTabChange = useCallback(() => {
-    void triggerHaptic();
-  }, []);
 
   const {
     trackRef,
@@ -128,32 +123,37 @@ export function MacDock() {
     activeIndex,
     tabCount: tabs.length,
     onSelectIndex: handleSelectIndex,
-    onHoverTabChange: handleHoverTabChange,
   });
 
   const highlightedIndex = hoveredIndex ?? activeIndex;
 
   return (
     <>
-      {/* Invisible bottom hover sensor to reveal tucked dock in Theater mode or scroll-hide */}
-      <div
-        aria-hidden="true"
-        onMouseEnter={() => setEdgeHovered(true)}
-        className="fixed bottom-0 inset-x-0 h-5 z-40 pointer-events-auto"
-      />
+      {/* Invisible bottom hover sensor (hover-capable pointer devices only) to reveal tucked dock */}
+      {isTucked && (
+        <div
+          aria-hidden="true"
+          onMouseEnter={() => setEdgeHovered(true)}
+          className="hidden [@media(hover:hover)_and_(pointer:fine)]:block fixed bottom-0 inset-x-0 h-5 z-40 pointer-events-auto"
+        />
+      )}
       <nav
         aria-label="Primary dock navigation"
+        aria-hidden={isTucked}
         onMouseEnter={() => setEdgeHovered(true)}
         onMouseLeave={() => setEdgeHovered(false)}
-        className={`fixed bottom-0 inset-x-0 z-40 pointer-events-none flex items-center justify-center px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed bottom-0 inset-x-0 z-40 pointer-events-none flex items-center justify-center px-2 sm:px-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isTucked ? "translate-y-[115%] opacity-0" : "translate-y-0 opacity-100"
         }`}
         style={{
-          paddingBottom: "calc(var(--safe-bottom) + 12px)",
+          paddingBottom: "calc(var(--safe-bottom) + 10px)",
           paddingTop: "6px",
         }}
       >
-        <m.div style={{ x: dockElasticX }} className="pointer-events-auto">
+        <m.div
+          style={{ x: dockElasticX }}
+          className={`max-w-[calc(100vw-1rem)] ${isTucked ? "pointer-events-none" : "pointer-events-auto"}`}
+        >
           <LiquidGlassPanel
             width="auto"
             borderRadius={999}
@@ -169,7 +169,7 @@ export function MacDock() {
             <div
               ref={trackRef}
               {...handlers}
-              className="relative flex items-center gap-1 p-1.5 sm:px-2 sm:py-1.5 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="relative flex items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               {/* Continuous spring + velocity-stretched liquid glass selection pill */}
               {(activeIndex >= 0 || isDragging) && (
@@ -207,7 +207,7 @@ export function MacDock() {
                     preload="intent"
                     draggable={false}
                     aria-label={label}
-                    className={`group relative z-10 flex flex-col items-center justify-center h-[48px] sm:h-[52px] min-w-[60px] sm:min-w-[70px] px-3 sm:px-4 rounded-full transition-colors duration-150 ${
+                    className={`group relative z-10 flex flex-col items-center justify-center h-[46px] sm:h-[52px] min-w-[56px] sm:min-w-[70px] md:min-w-[76px] px-2 sm:px-3.5 md:px-4 rounded-full transition-colors duration-150 ${
                       isLit ? "text-white" : "text-white/85 hover:text-white"
                     }`}
                   >
@@ -228,7 +228,7 @@ export function MacDock() {
                             : "text-white/90 group-hover:text-white"
                         }`}
                       />
-                      <span className="text-[9px] sm:text-[10px] font-bold leading-[11px] sm:leading-[12px] mt-0.5 tracking-tight text-white">
+                      <span className="text-[9px] sm:text-[10px] font-bold leading-[11px] sm:leading-[12px] mt-0.5 tracking-tight text-white whitespace-nowrap">
                         {label}
                       </span>
                     </m.div>

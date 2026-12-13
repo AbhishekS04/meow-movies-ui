@@ -12,19 +12,22 @@
 import type { Movie } from "@/data/movies";
 import { tmdbCircuit, metrics, singleFlight, registerCacheClearer } from "@/lib/app-cache";
 
-import { GENRE_ID_MAP, GENRE_NAME_MAP } from "@/lib/genres";
-import { getBackendServiceHeaders, resolveApiUrl } from "@/lib/backend";
+import { getTmdbApiBase } from "@/lib/tmdb-api-base";
+
+// NOTE: getTmdbApiBase() is called at request time (not module-level) to avoid
+// freezing the wrong base URL on warm Lambda re-use (window vs no-window SSR).
+const IMG_BASE = "https://image.tmdb.org/t/p";
+
+import {
+  getTmdbHeaders as getHeaders,
+  addTmdbApiKey as addApiKey,
+  GENRE_ID_MAP,
+  GENRE_NAME_MAP,
+} from "@/lib/tmdb-config";
 
 export { GENRE_ID_MAP, GENRE_NAME_MAP };
 
-const IMG_BASE = "https://image.tmdb.org/t/p";
-
-function getHeaders(): HeadersInit {
-  return {
-    accept: "application/json",
-    ...getBackendServiceHeaders(),
-  };
-}
+// ── Allowed endpoints ─────────────────────────────────────────────────────────
 
 export const ALLOWED_ENDPOINTS = new Set([
   "discover/movie",
@@ -266,17 +269,10 @@ export async function loadCatalogPage(opts: {
     const hit = pageCacheGet(cacheKey, ttl);
     if (hit) return hit;
 
-    const targetBase = resolveApiUrl(`/api/tmdb/${endpoint}`);
-    if (!targetBase) {
-      return { movies: [], totalPages: 0, totalResults: 0, page };
-    }
-    const baseOrigin =
-      typeof window !== "undefined" && window.location?.origin
-        ? window.location.origin
-        : "http://localhost:3000";
-    const url = new URL(targetBase, baseOrigin);
+    const url = new URL(`${getTmdbApiBase()}/${endpoint}`);
     url.searchParams.set("page", String(page));
     url.searchParams.set("include_adult", "false");
+    addApiKey(url);
 
     if (endpoint.includes("discover")) {
       url.searchParams.set("sort_by", opts.sort || "popularity.desc");

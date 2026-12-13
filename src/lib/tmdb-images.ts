@@ -1,8 +1,5 @@
 /** TMDB image CDN helpers + resilient URL fallbacks. */
 
-import { Capacitor } from "@capacitor/core";
-import { SITE_URL } from "@/lib/site-url";
-
 export const TMDB_IMG_HOST = "https://image.tmdb.org/t/p";
 
 export type TmdbImageSize =
@@ -66,19 +63,11 @@ export function tmdbImageCandidates(
   const add = (p: string | null | undefined, size: TmdbImageSize) => {
     const url = tmdbImageUrl(p, size);
     if (!url || seen.has(url)) return;
-    if (typeof window !== "undefined") {
-      if (Capacitor.isNativePlatform()) {
-        const proxied = url.replace(`${TMDB_IMG_HOST}/`, `${SITE_URL}/api/tmdb-img/`);
-        if (!seen.has(proxied)) {
-          seen.add(proxied);
-          urls.push(proxied);
-        }
-      } else if (import.meta.env.DEV) {
-        const proxied = url.replace(`${TMDB_IMG_HOST}/`, "/api/tmdb-img/");
-        if (!seen.has(proxied)) {
-          seen.add(proxied);
-          urls.push(proxied);
-        }
+    if (typeof window !== "undefined" && import.meta.env.DEV) {
+      const proxied = url.replace(`${TMDB_IMG_HOST}/`, "/api/tmdb-img/");
+      if (!seen.has(proxied)) {
+        seen.add(proxied);
+        urls.push(proxied);
       }
     }
     seen.add(url);

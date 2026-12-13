@@ -16,7 +16,7 @@
 //   6. Run `npm run build` after every SW change to verify the build still works.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SW_VERSION = "8";
+const SW_VERSION = "9";
 
 const FETCH_TIMEOUT_MS = 8000;
 

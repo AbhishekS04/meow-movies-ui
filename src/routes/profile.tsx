@@ -7,9 +7,6 @@ import {
   ChevronRight,
   Download,
   CheckCircle2,
-  RefreshCw,
-  Sparkles,
-  Smartphone,
   Sliders,
   RotateCcw,
   Activity,
@@ -31,8 +28,6 @@ import {
 } from "@/lib/user-profile";
 import { formatCinemaHandle, generateCinemaName } from "@/lib/identity-names";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
-import { updateManager, type UpdateState } from "@/lib/updater/update-manager";
-import { isNativePlatform, triggerHaptic } from "@/lib/mobile-bridge";
 import {
   resolveInProgressConcurrently,
   resolveWatchlistConcurrently,
@@ -55,7 +50,6 @@ export const Route = createFileRoute("/profile")({
 
 function ProfilePage() {
   const { canInstall, isInstalled, install } = usePwaInstall();
-  const [updateState, setUpdateState] = useState<UpdateState>(() => updateManager.getState());
   const watchlistIds = useWatchlist();
   const [watchlist, setWatchlist] = useState<Movie[]>([]);
   const inProgress = useInProgress();
@@ -92,15 +86,6 @@ function ProfilePage() {
     setActiveArtwork(cover);
     return () => setActiveArtwork(undefined);
   }, [cover, setActiveArtwork]);
-
-  useEffect(() => {
-    return updateManager.subscribe(setUpdateState);
-  }, []);
-
-  const handleManualCheck = async () => {
-    void triggerHaptic();
-    await updateManager.checkForUpdates({ silent: false });
-  };
 
   useEffect(() => {
     const signal = { cancelled: false };
@@ -144,7 +129,10 @@ function ProfilePage() {
 
   return (
     <div className="page-enter">
-      <div className="relative h-48 sm:h-60 md:h-72 -mt-20 overflow-hidden">
+      <div
+        className="relative h-56 sm:h-64 md:h-72 overflow-hidden"
+        style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+      >
         {cover ? (
           <img
             src={cover}
@@ -677,83 +665,6 @@ function ProfilePage() {
               Install App
             </button>
           )}
-        </div>
-
-        {/* Mobile & Web App Live Updater Card */}
-        <div className="mt-3 p-4 rounded-2xl glass-liquid flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="h-10 w-10 grid place-items-center rounded-xl glass-pill shrink-0"
-              style={{ color: palette.liftedHex }}
-            >
-              {isNativePlatform() ? (
-                <Smartphone className="h-5 w-5" />
-              ) : (
-                <Sparkles className="h-5 w-5" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <p className="font-semibold text-sm text-white">
-                  {isNativePlatform() ? "MeowMovies Android App" : "MeowMovies Web Edition"}
-                </p>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono glass-pill text-white/80">
-                  v{updateState.currentWebVersion}
-                  {isNativePlatform() && ` (APK v${updateState.currentApkVersion})`}
-                </span>
-              </div>
-              <p className="text-xs text-white/55 truncate">
-                {updateState.status === "checking" && "Checking for new updates..."}
-                {updateState.status === "ota-downloading" &&
-                  `Downloading update in background (${updateState.downloadProgress}%)...`}
-                {updateState.status === "ota-ready" && "Update downloaded! Restart to activate."}
-                {updateState.status === "apk-available" &&
-                  `New APK v${updateState.availableApkVersion} available.`}
-                {updateState.status === "apk-downloading" &&
-                  `Downloading APK (${updateState.downloadProgress}%)...`}
-                {updateState.status === "up-to-date" && "You are using the latest version."}
-                {updateState.status === "idle" &&
-                  "OTA live updates active. Auto-updates in background."}
-                {updateState.status === "error" && (updateState.error || "Update check failed.")}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {updateState.status === "ota-ready" ? (
-              <button
-                type="button"
-                onClick={() => void updateManager.applyOtaUpdate()}
-                className="px-4 py-2 rounded-full bg-white text-black font-bold text-xs tracking-tight transition-all active:scale-95 cursor-pointer shadow-md"
-              >
-                Restart Now
-              </button>
-            ) : updateState.status === "apk-available" ? (
-              <button
-                type="button"
-                onClick={() => void updateManager.installApkUpdate()}
-                className="px-4 py-2 rounded-full bg-white text-black font-bold text-xs tracking-tight transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Update APK</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleManualCheck()}
-                disabled={
-                  updateState.status === "checking" ||
-                  updateState.status === "ota-downloading" ||
-                  updateState.status === "apk-downloading"
-                }
-                className="px-3.5 py-1.5 rounded-full glass-pill hover:bg-white/15 text-white font-medium text-xs tracking-tight transition-all active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${updateState.status === "checking" ? "animate-spin" : ""}`}
-                />
-                <span>Check Updates</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
 

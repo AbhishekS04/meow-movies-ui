@@ -254,7 +254,8 @@ export function useLiquidDockPhysics({
       if (!ds.active || e.pointerId !== ds.pointerId) return;
 
       const deltaX = e.clientX - ds.startClientX;
-      if (!ds.didDrag && Math.abs(deltaX) < 5) return;
+      const threshold = e.pointerType === "touch" ? 8 : 5;
+      if (!ds.didDrag && Math.abs(deltaX) < threshold) return;
 
       const track = trackRef.current;
       if (!track) return;

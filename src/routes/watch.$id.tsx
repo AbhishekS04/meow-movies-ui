@@ -154,7 +154,7 @@ function PlayerArea({
   onEmbedPlay?: (posSec?: number, durSec?: number) => void;
 }) {
   return (
-    <div className="relative w-full rounded-xl overflow-visible ring-1 ring-white/10 bg-black">
+    <div className="relative w-full overflow-visible">
       <BackendVideoPlayer
         mediaType="movie"
         id={movie.id}
@@ -514,7 +514,7 @@ function Watch() {
             </div>
 
             {/* Desktop: vertical scroll list */}
-            <div className="hidden xl:block overflow-y-auto max-h-[calc(100vh-180px)] scrollbar-hide divide-y divide-white/[0.05]">
+            <div className="hidden xl:block overflow-y-auto max-h-[calc(100dvh-180px)] scrollbar-hide divide-y divide-white/[0.05]">
               {related.map((m, i) => {
                 const isActive = m.id === movie.id;
                 return (

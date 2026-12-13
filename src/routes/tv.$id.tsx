@@ -12,37 +12,13 @@ import {
   useWatchedEpisodes,
 } from "@/lib/watchProgress";
 import { toShareUrl } from "@/lib/site-url";
-import { apiFetch } from "@/lib/backend";
+import {
+  getShowDetails,
+  getSeasonEpisodes,
+  type TvShow,
+  type TvEpisode,
+} from "@/routes/api/tv/$id";
 import { MOVIES } from "@/data/movies";
-
-export type TvCastMember = { id?: number; name: string; role: string; photo: string };
-export type TvSeason = { seasonNumber: number; name: string; episodeCount: number };
-export type TvEpisode = {
-  episodeNumber: number;
-  name: string;
-  overview: string;
-  airDate: string;
-  still: string;
-  runtime: number;
-  rating: number;
-};
-export type TvShow = {
-  id: string;
-  name: string;
-  overview: string;
-  poster: string;
-  backdrop: string;
-  rating: number;
-  year: number;
-  genres: string[];
-  seasons: TvSeason[];
-  imdbId: string | null;
-  cast?: TvCastMember[];
-  creator?: string;
-  trailerKey?: string | null;
-  logoUrl?: string | null;
-  cachedAt?: number;
-};
 import { tmdb } from "@/lib/tmdb";
 import { detailCache } from "@/lib/app-cache";
 import { useAmeTheme } from "@/lib/ame-theme";
@@ -73,8 +49,17 @@ async function loadTvDossier(id: string): Promise<TvDossierPayload> {
   if (!id || !/^\d+$/.test(id)) throw notFound();
 
   const showPromise = (async (): Promise<TvShow> => {
+    if (typeof window === "undefined") {
+      try {
+        return await getShowDetails(id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("404") || msg.toLowerCase().includes("not found")) throw notFound();
+        throw err;
+      }
+    }
     try {
-      const res = await apiFetch(`/api/tv/${id}`, {
+      const res = await fetch(`/api/tv/${id}`, {
         signal: AbortSignal.timeout(8_000),
         headers: { accept: "application/json" },
       });
@@ -98,6 +83,7 @@ async function loadTvDossier(id: string): Promise<TvDossierPayload> {
           imdbId: null,
           cast: fallback.cast,
           creator: fallback.director,
+          cachedAt: Date.now(),
         };
       }
       throw err;
@@ -154,7 +140,11 @@ async function loadTvDossier(id: string): Promise<TvDossierPayload> {
   const [episodes, similar] = await Promise.all([
     (async (): Promise<TvEpisode[]> => {
       try {
-        const r = await apiFetch(`/api/tv/${id}?season=${firstSeason}`, {
+        if (typeof window === "undefined") {
+          const payload = await getSeasonEpisodes(id, firstSeason);
+          return payload.episodes;
+        }
+        const r = await fetch(`/api/tv/${id}?season=${firstSeason}`, {
           signal: AbortSignal.timeout(8_000),
         });
         return r.ok ? ((await r.json()) as TvEpisode[]) : [];
@@ -171,7 +161,10 @@ async function loadTvDossier(id: string): Promise<TvDossierPayload> {
 function TvSkeleton() {
   return (
     <div className="animate-pulse">
-      <div className="h-[68vh] min-h-[440px] skeleton -mt-20" />
+      <div
+        className="h-[68svh] min-h-[440px] skeleton"
+        style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+      />
       <div className="px-4 md:px-12 py-10 space-y-4">
         <div className="h-8 w-64 rounded-xl skeleton" />
         <div className="h-4 w-full max-w-2xl rounded skeleton" />
@@ -285,7 +278,10 @@ function TvShowPage() {
 
   return (
     <div className="page-enter">
-      <div className="relative h-[58vh] sm:h-[70vh] min-h-[380px] sm:min-h-[460px] -mt-20 w-full overflow-hidden">
+      <div
+        className="relative h-[62svh] sm:h-[70svh] min-h-[420px] sm:min-h-[480px] w-full overflow-hidden"
+        style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+      >
         <MovieImage
           src={show.backdrop}
           alt=""
@@ -305,7 +301,10 @@ function TvShowPage() {
         />
         <ProgressiveBlur position="bottom" height="24%" />
 
-        <div className="relative z-10 h-full flex flex-col justify-end pb-8 sm:pb-12 px-4 md:px-12 max-w-4xl animate-slide-up">
+        <div
+          className="relative z-10 h-full flex flex-col justify-end pb-8 sm:pb-12 px-4 md:px-12 max-w-4xl animate-slide-up"
+          style={{ paddingTop: "calc(4.5rem + var(--safe-top) + 1rem)" }}
+        >
           <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full glass-pill px-3 py-1">
             <Tv className="h-3 w-3 text-sky-300" />
             <ShinyText

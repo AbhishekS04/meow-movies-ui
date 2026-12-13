@@ -238,8 +238,8 @@
 :root {
   color-scheme: dark;
   --radius: 1rem;
-  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
-  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   /* ── Ame Design System Tokens (Pure Cinema Obsidian Black) ─────────────── */
   --bg-floor: #060608;
@@ -532,9 +532,11 @@ body,
     transform 250ms ease;
 }
 
-.group\/ranked:hover .top10-rank-num {
-  -webkit-text-stroke-color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.9);
-  color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .group\/ranked:hover .top10-rank-num {
+    -webkit-text-stroke-color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.9);
+    color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.16);
+  }
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -618,9 +620,37 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
 html,
 body {
   overflow-x: hidden;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"],
+.tab,
+.chip {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 640px) {

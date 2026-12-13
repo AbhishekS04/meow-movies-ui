@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { Capacitor } from "@capacitor/core";
 import { loadCatalog } from "@/lib/load-catalog";
 
 /** Helper to check if the device currently has network connectivity. */
 export async function isInternetConnected(): Promise<boolean> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return false;
-  }
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const { Network } = await import("@capacitor/network");
-      const status = await Network.getStatus();
-      return status.connected;
-    } catch {
-      // Fallback to navigator.onLine if Capacitor plugin call fails
-      return typeof navigator !== "undefined" ? navigator.onLine : true;
-    }
   }
   return typeof navigator !== "undefined" ? navigator.onLine : true;
 }
@@ -141,38 +130,13 @@ export function useCatalogReloader({ isDemo, router, intervalMs = 5000 }: Catalo
     };
 
     window.addEventListener("online", handleNetworkConnected);
-    window.addEventListener("meow:network-status", handleNetworkConnected);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    let networkListenerHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
-      void import("@capacitor/network")
-        .then(({ Network }) =>
-          Network.addListener("networkStatusChange", (status) => {
-            if (status.connected) {
-              handleNetworkConnected();
-            }
-          }),
-        )
-        .then((handle) => {
-          if (cancelled) {
-            void handle.remove();
-          } else {
-            networkListenerHandle = handle;
-          }
-        })
-        .catch(() => {});
-    }
 
     return () => {
       cancelled = true;
       if (timerId) clearTimeout(timerId);
       window.removeEventListener("online", handleNetworkConnected);
-      window.removeEventListener("meow:network-status", handleNetworkConnected);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      if (networkListenerHandle) {
-        networkListenerHandle.remove();
-      }
     };
   }, [isDemo, intervalMs]);
 

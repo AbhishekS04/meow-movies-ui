@@ -677,7 +677,7 @@ function SearchPage() {
   ];
 
   return (
-    <div className="page-enter min-h-screen pt-8 pb-24 px-4 md:px-10 max-w-[1600px] mx-auto">
+    <div className="page-enter min-h-dvh pt-8 pb-24 px-4 md:px-10 max-w-[1600px] mx-auto">
       <div className="mb-6">
         <p className="ame-kicker mb-1">Spotlight Search</p>
         <h1 className="text-3xl md:text-5xl font-bold ame-display text-white">

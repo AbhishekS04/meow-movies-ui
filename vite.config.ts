@@ -1,3 +1,6 @@
+import { initBulletproofDns } from "./src/lib/dns-bootstrap";
+initBulletproofDns();
+
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const nitroPreset = (process.env.NITRO_PRESET ||
@@ -21,8 +24,20 @@ export default defineConfig({
       : {}),
   },
   tanstackStart: {
+    server: { entry: "server" },
     serverFns: {
       disableCsrfMiddlewareWarning: true,
+    },
+  },
+  vite: {
+    server: {
+      proxy: {
+        "/api/tmdb-img": {
+          target: "https://image.tmdb.org",
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/tmdb-img/, "/t/p"),
+        },
+      },
     },
   },
 });

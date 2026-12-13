@@ -8,17 +8,7 @@ import { MovieImage } from "@/components/MovieImage";
 import { toggleWatchlist, isInWatchlist, useWatchlist } from "@/lib/watchlist";
 import { markWatchStarted } from "@/lib/watchProgress";
 import { toShareUrl } from "@/lib/site-url";
-import { apiFetch } from "@/lib/backend";
-
-export type MovieDetailPayload = {
-  movie: Movie;
-  similar: Movie[];
-  recommendations?: ScoredRecommendation[];
-  collection?: { id: string; name: string; parts: ScoredRecommendation[] } | null;
-  trailerKey?: string | null;
-  logoUrl?: string | null;
-  cachedAt: number;
-};
+import { type MovieDetailPayload, getDetail } from "@/routes/api/movie/$id";
 import {
   recordTitleInteraction,
   toggleTitleDislike,
@@ -93,25 +83,38 @@ async function loadMovieDetail(id: string): Promise<MovieDetailPayload> {
 
   let payload: MovieDetailPayload;
 
-  try {
-    const res = await apiFetch(`/api/movie/${id}`, {
-      signal: AbortSignal.timeout(8_000),
-      headers: { accept: "application/json" },
-    });
-
-    if (res.status === 404) throw notFound();
-    if (!res.ok) throw new Error(`Failed to load movie (${res.status})`);
-
-    payload = (await res.json()) as MovieDetailPayload;
-  } catch (err) {
-    if ((err as { isNotFound?: boolean })?.isNotFound) throw err;
-    const { MOVIES, fetchMovieDetails } = await import("@/data/movies");
-    const fallback =
-      MOVIES.find((m) => m.id === id) ?? (await fetchMovieDetails(id).catch(() => null));
-    if (fallback) {
-      payload = { movie: fallback, similar: [], cachedAt: Date.now() };
-    } else {
+  if (typeof window === "undefined") {
+    try {
+      payload = await getDetail(id);
+    } catch (err) {
+      if ((err as { isNotFound?: boolean })?.isNotFound) throw err;
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      if (msg.includes("not found") || msg.includes("404")) {
+        throw notFound();
+      }
       throw err;
+    }
+  } else {
+    try {
+      const res = await fetch(`/api/movie/${id}`, {
+        signal: AbortSignal.timeout(6_000),
+        headers: { accept: "application/json" },
+      });
+
+      if (res.status === 404) throw notFound();
+      if (!res.ok) throw new Error(`Failed to load movie (${res.status})`);
+
+      payload = (await res.json()) as MovieDetailPayload;
+    } catch (err) {
+      if ((err as { isNotFound?: boolean })?.isNotFound) throw err;
+      const { MOVIES, fetchMovieDetails } = await import("@/data/movies");
+      const fallback =
+        MOVIES.find((m) => m.id === id) ?? (await fetchMovieDetails(id).catch(() => null));
+      if (fallback) {
+        payload = { movie: fallback, similar: [], cachedAt: Date.now() };
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -128,12 +131,17 @@ async function loadMovieDetail(id: string): Promise<MovieDetailPayload> {
 
 async function bgRevalidate(id: string): Promise<void> {
   try {
-    const res = await apiFetch(`/api/movie/${id}?refresh=1`, {
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (res.ok) {
-      const fresh = (await res.json()) as MovieDetailPayload;
+    if (typeof window === "undefined") {
+      const fresh = await getDetail(id, true);
       l0Set(id, fresh);
+    } else {
+      const res = await fetch(`/api/movie/${id}?refresh=1`, {
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.ok) {
+        const fresh = (await res.json()) as MovieDetailPayload;
+        l0Set(id, fresh);
+      }
     }
   } catch {
     // Background refresh — swallow errors
@@ -145,7 +153,10 @@ async function bgRevalidate(id: string): Promise<void> {
 function MovieSkeleton() {
   return (
     <div className="animate-pulse">
-      <div className="h-[68vh] min-h-[440px] skeleton -mt-20" />
+      <div
+        className="h-[68svh] min-h-[440px] skeleton"
+        style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+      />
       <div className="px-4 md:px-12 py-10 space-y-4">
         <div className="h-8 w-64 rounded-xl skeleton" />
         <div className="h-4 w-full max-w-2xl rounded skeleton" />
@@ -321,7 +332,10 @@ function MoviePage() {
 
   return (
     <div className="page-enter">
-      <div className="relative h-[58vh] sm:h-[70vh] min-h-[380px] sm:min-h-[460px] -mt-20 w-full overflow-hidden">
+      <div
+        className="relative h-[62svh] sm:h-[70svh] min-h-[420px] sm:min-h-[480px] w-full overflow-hidden"
+        style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+      >
         <MovieImage
           src={movie.backdrop}
           alt=""
@@ -340,7 +354,10 @@ function MoviePage() {
           }}
         />
         <ProgressiveBlur position="bottom" height="24%" />
-        <div className="relative z-10 h-full flex flex-col justify-end pb-8 sm:pb-12 px-4 md:px-12 max-w-4xl animate-slide-up">
+        <div
+          className="relative z-10 h-full flex flex-col justify-end pb-8 sm:pb-12 px-4 md:px-12 max-w-4xl animate-slide-up"
+          style={{ paddingTop: "calc(4.5rem + var(--safe-top) + 1rem)" }}
+        >
           <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full glass-pill px-3 py-1">
             <span
               className="h-1.5 w-1.5 rounded-full"
@@ -577,13 +594,20 @@ function MoviePage() {
                   void (async () => {
                     const shareUrl = toShareUrl(`/movie/${movie.id}`);
                     try {
-                      const { shareMovie } = await import("@/lib/mobile-bridge");
-                      const shared = await shareMovie(movie.title, movie.description, shareUrl);
+                      let shared = false;
+                      if (navigator.share) {
+                        await navigator.share({
+                          title: movie.title,
+                          text: `Check out ${movie.title} on MeowMovies!`,
+                          url: shareUrl,
+                        });
+                        shared = true;
+                      }
                       if (!shared && navigator.clipboard) {
                         await navigator.clipboard.writeText(shareUrl);
                       }
                       toastManager.add({
-                        title: "Link copied",
+                        title: shared ? "Shared" : "Link copied",
                         description: shareUrl,
                         type: "success",
                       });

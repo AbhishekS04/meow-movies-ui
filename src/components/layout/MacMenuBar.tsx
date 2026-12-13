@@ -12,6 +12,8 @@ import {
   Popcorn,
   Play,
   Dices,
+  Compass,
+  Bell as BellIcon,
 } from "lucide-react";
 import { useAmeTheme, GLASS_PRESETS, type GlassPreset } from "@/lib/ame-theme";
 import { useLiveUserCount } from "@/hooks/useLiveUserCount";
@@ -153,7 +155,7 @@ export function MacMenuBar() {
         }}
       />
 
-      <div className="relative z-10 mx-auto max-w-[1600px] px-3 sm:px-6 pt-3 flex items-center justify-between gap-3">
+      <div className="relative z-10 mx-auto max-w-[1600px] px-3 sm:px-6 pt-2.5 sm:pt-3 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Brand Lockup Pill (logo + project name) */}
         <LiquidGlassPanel
           width="auto"
@@ -162,13 +164,13 @@ export function MacMenuBar() {
           scale={36}
           frost={0.4}
           pauseDuringScroll
-          className="pointer-events-auto soft-shadow"
-          contentClassName="flex items-center h-11 pl-2 pr-3.5"
+          className="pointer-events-auto soft-shadow shrink-0"
+          contentClassName="flex items-center h-10 sm:h-11 pl-1.5 sm:pl-2 pr-3 sm:pr-3.5"
         >
           <Link
             to="/"
             preload="intent"
-            className="flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
+            className="flex items-center gap-2 sm:gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
           >
             <div className="relative h-7 w-7 rounded-full overflow-hidden ring-1 ring-white/20 shadow-md transition-transform duration-200 group-hover:scale-105 shrink-0">
               <img
@@ -179,7 +181,7 @@ export function MacMenuBar() {
                 className="h-full w-full object-cover"
               />
             </div>
-            <span className="text-sm font-bold tracking-tight text-[#F7F8FA] whitespace-nowrap">
+            <span className="text-[13px] sm:text-sm font-bold tracking-tight text-[#F7F8FA] whitespace-nowrap">
               MeowMovies
             </span>
           </Link>
@@ -193,14 +195,14 @@ export function MacMenuBar() {
           scale={36}
           frost={0.4}
           pauseDuringScroll
-          className="pointer-events-auto soft-shadow"
-          contentClassName="flex items-center gap-1.5 h-11 px-2 sm:px-2.5"
+          className="pointer-events-auto soft-shadow shrink-0"
+          contentClassName="flex items-center gap-1 sm:gap-1.5 h-10 sm:h-11 px-1.5 sm:px-2.5"
         >
           <button
             type="button"
             onClick={() => setSpotlightOpen(true)}
             aria-label="Open Spotlight Search (⌘K)"
-            className="group inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-white/90 hover:text-white font-medium text-xs transition-all duration-200 active:scale-[0.97] cursor-pointer"
+            className="group inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-white/90 hover:text-white font-medium text-xs transition-all duration-200 active:scale-[0.97] cursor-pointer"
           >
             <Search className="h-3.5 w-3.5 shrink-0 text-white/75 group-hover:text-white transition-colors" />
             <span className="hidden sm:inline">Search</span>
@@ -262,7 +264,7 @@ export function MacMenuBar() {
             <PopoverPopup
               align="end"
               sideOffset={8}
-              className="w-80 rounded-2xl glass-liquid-strong p-0"
+              className="w-[min(calc(100vw-1.5rem),20rem)] rounded-2xl glass-liquid-strong p-0"
             >
               <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/10">
                 <span className="ame-kicker text-white/70">Release Radar</span>
@@ -310,7 +312,7 @@ export function MacMenuBar() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 gap-2 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 pl-1.5 pr-2.5 text-xs text-white"
+                  className="h-8 gap-2 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 px-1.5 sm:pl-1.5 sm:pr-2.5 text-xs text-white"
                 />
               }
             >
@@ -327,7 +329,11 @@ export function MacMenuBar() {
                 {profile.name}
               </span>
             </MenuTrigger>
-            <MenuPopup align="end" sideOffset={8} className="w-60 rounded-2xl glass-liquid-strong">
+            <MenuPopup
+              align="end"
+              sideOffset={8}
+              className="w-[min(calc(100vw-1.5rem),16rem)] rounded-2xl glass-liquid-strong"
+            >
               <MenuGroup>
                 <MenuGroupLabel>Account</MenuGroupLabel>
                 <MenuLinkItem render={<Link to="/profile" />}>
@@ -347,6 +353,10 @@ export function MacMenuBar() {
                   <Dices className="h-4 w-4" />
                   <span>Shuffle Cinema Name</span>
                 </MenuItem>
+                <MenuLinkItem render={<Link to="/browse" />}>
+                  <Compass className="h-4 w-4" />
+                  <span>Browse &amp; Genres</span>
+                </MenuLinkItem>
                 <MenuLinkItem render={<Link to="/my-list" />}>
                   <Bookmark className="h-4 w-4" />
                   <span>My List</span>
@@ -354,6 +364,10 @@ export function MacMenuBar() {
                 <MenuLinkItem render={<Link to="/continue-watching" />}>
                   <Sparkles className="h-4 w-4" />
                   <span>Continue Watching</span>
+                </MenuLinkItem>
+                <MenuLinkItem render={<Link to="/notifications" />}>
+                  <BellIcon className="h-4 w-4" />
+                  <span>Release Radar</span>
                 </MenuLinkItem>
               </MenuGroup>
               <MenuSeparator />

@@ -112,4 +112,23 @@ describe("MeowMovies UI Suite", () => {
 
     expect(leaks).toEqual([]);
   });
+
+  it("uses unified MacMenuBar + MacDock shell for web and PWA without zoom lock", () => {
+    const appShell = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/layout/AppShell.tsx"),
+      "utf-8",
+    );
+    expect(appShell).toContain("MacMenuBar");
+    expect(appShell).toContain("MacDock");
+    expect(appShell).not.toContain("TopNav");
+    expect(appShell).not.toContain("BottomNav");
+
+    const rootRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/__root.tsx"),
+      "utf-8",
+    );
+    expect(rootRoute).toContain("viewport-fit=cover");
+    expect(rootRoute).toContain("interactive-widget=resizes-content");
+    expect(rootRoute).not.toContain("user-scalable=no");
+  });
 });

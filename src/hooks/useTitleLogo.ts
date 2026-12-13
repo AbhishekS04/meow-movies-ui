@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { tmdb } from "@/lib/tmdb";
-import { Capacitor } from "@capacitor/core";
-import { resolveApiUrl } from "@/lib/backend";
 
 const MAX_LOGO_ENTRIES = 120;
 const logoCache = new Map<string, string | null>();
@@ -17,13 +15,8 @@ function setLogoCache(key: string, val: string | null) {
 
 function toLogoUrl(filePath: string): string {
   const path = filePath.startsWith("/") ? filePath : `/${filePath}`;
-  if (typeof window !== "undefined") {
-    if (Capacitor.isNativePlatform()) {
-      return resolveApiUrl(`/api/tmdb-img/w500${path}`) || `https://image.tmdb.org/t/p/w500${path}`;
-    }
-    if (import.meta.env.DEV) {
-      return `/api/tmdb-img/w500${path}`;
-    }
+  if (typeof window !== "undefined" && import.meta.env.DEV) {
+    return `/api/tmdb-img/w500${path}`;
   }
   return `https://image.tmdb.org/t/p/w500${path}`;
 }

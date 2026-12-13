@@ -1,8 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { LazyMotion, domAnimation } from "motion/react";
-import { TopNav } from "./TopNav";
-import { Sidebar } from "./Sidebar";
-import { BottomNav } from "./BottomNav";
 import { MacMenuBar } from "./MacMenuBar";
 import { MacDock } from "./MacDock";
 import { PwaStatusBanner } from "@/components/pwa/PwaStatusBanner";
@@ -13,58 +10,14 @@ const SpotlightCommand = lazy(() =>
   import("./SpotlightCommand").then((m) => ({ default: m.SpotlightCommand })),
 );
 const SoftAurora = lazy(() => import("@/components/SoftAurora"));
-const UpdateNotificationBanner = lazy(() =>
-  import("@/components/updater/UpdateNotificationBanner").then((m) => ({
-    default: m.UpdateNotificationBanner,
-  })),
-);
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [spotlightMounted, setSpotlightMounted] = useState(false);
-  const { isWebDesktopExperience, palette, glassConfig, isTrailerPlaying, spotlightOpen } =
-    useAmeTheme();
+  const { palette, glassConfig, isTrailerPlaying, spotlightOpen } = useAmeTheme();
 
   useEffect(() => {
     if (spotlightOpen && !spotlightMounted) setSpotlightMounted(true);
   }, [spotlightOpen, spotlightMounted]);
-
-  // Native Capacitor APK & narrow mobile viewports (<768px) use the streamlined TopNav + BottomNav + Sidebar shell
-  if (!isWebDesktopExperience) {
-    return (
-      <LazyMotion features={domAnimation}>
-        <div className="min-h-dvh bg-background text-foreground selection:bg-primary/30 selection:text-white">
-          <PwaStatusBanner />
-          <Suspense fallback={null}>
-            <UpdateNotificationBanner />
-          </Suspense>
-          <TopNav onMenu={() => setMobileOpen(true)} />
-          <Sidebar
-            open={mobileOpen}
-            onClose={() => setMobileOpen(false)}
-            expanded={expanded}
-            onToggle={() => setExpanded((e) => !e)}
-          />
-          {spotlightMounted && (
-            <Suspense fallback={null}>
-              <SpotlightCommand />
-            </Suspense>
-          )}
-          <main
-            className="lg:pl-[76px] pb-24 lg:pb-4 min-h-dvh"
-            style={{
-              paddingTop: "calc(3.5rem + env(safe-area-inset-top, 0px))",
-              paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom, 0px))",
-            }}
-          >
-            {children}
-          </main>
-          <BottomNav />
-        </div>
-      </LazyMotion>
-    );
-  }
 
   return (
     <LazyMotion features={domAnimation}>
@@ -86,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
           {/* Ultra-subtle WebGL SoftAurora shimmer strictly in active movie tone while trailers play */}
           {glassConfig.preset !== "performance" && isTrailerPlaying && (
-            <div className="absolute inset-x-0 top-0 h-[48vh] mix-blend-screen transition-opacity duration-700 opacity-20">
+            <div className="absolute inset-x-0 top-0 h-[48svh] mix-blend-screen transition-opacity duration-700 opacity-20">
               <Suspense fallback={null}>
                 <SoftAurora
                   speed={0.42}
@@ -105,9 +58,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <SmoothScroll />
         <PwaStatusBanner />
-        <Suspense fallback={null}>
-          <UpdateNotificationBanner />
-        </Suspense>
         <MacMenuBar />
         {spotlightMounted && (
           <Suspense fallback={null}>
@@ -116,9 +66,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <main
-          className="relative min-h-dvh pb-[calc(6rem+var(--safe-bottom))] sm:pb-24"
+          className="relative min-h-dvh"
           style={{
             paddingTop: "calc(4.5rem + var(--safe-top))",
+            paddingBottom: "calc(5.75rem + var(--safe-bottom))",
           }}
         >
           {children}

@@ -32,5 +32,5 @@ jobs:
       - name: Typecheck
         run: bunx tsc --noEmit
 
-      - name: Build web & mobile bundles
-        run: bun run build && bun run build:mobile
+      - name: Build web bundle
+        run: bun run build

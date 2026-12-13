@@ -4,10 +4,14 @@
 
 import { getDemoMovieById, DEMO_BOLLYWOOD_IDS } from "@/data/demo-catalog";
 import { tmdb, img } from "@/lib/tmdb";
-import { GENRE_NAME_MAP } from "@/lib/genres";
-import { hasConfiguredBackend } from "@/lib/backend";
-
+import {
+  ensureTmdbHealth,
+  isTmdbAvailable,
+  shouldLogTmdbError,
+  TmdbUnavailableError,
+} from "@/lib/tmdb-health";
 import { detailCache, singleFlight } from "@/lib/app-cache";
+import { GENRE_NAME_MAP } from "@/lib/tmdb-config";
 
 export type Movie = {
   id: string;
@@ -271,7 +275,7 @@ async function fetchListPaged(
   maxPages = 3,
   mediaTypeOverride?: "movie" | "tv",
 ): Promise<string[]> {
-  if (typeof window === "undefined" && !hasConfiguredBackend()) return [];
+  if (!isTmdbAvailable()) return [];
   const ids: string[] = [];
   let page = 1;
   while (page <= maxPages) {
@@ -290,7 +294,10 @@ async function fetchListPaged(
       if (page >= totalPages || page >= maxPages || added === 0) break;
       page++;
       await sleep(INTER_PAGE_MS); // small pause between pages of same endpoint
-    } catch {
+    } catch (e) {
+      if (shouldLogTmdbError(e)) {
+        console.warn("[meowmovies] fetchListPaged failed", path, `page ${page}`);
+      }
       break;
     }
   }
@@ -536,7 +543,7 @@ export function preloadMovies(forceFresh = false): Promise<PreloadData> {
   preloadPromise = (async (): Promise<PreloadData> => {
     const stale = () => generation !== preloadGeneration;
 
-    if ((typeof window === "undefined" && !hasConfiguredBackend()) || stale()) return emptyCatalog();
+    if (!isTmdbAvailable() || stale()) return emptyCatalog();
 
     // ── 1 & 2. Fetch genre lists IN PARALLEL with core + secondary + genre rows ──
     const today = todayIsoDate();
@@ -556,8 +563,8 @@ export function preloadMovies(forceFresh = false): Promise<PreloadData> {
         GENRES.length = 0;
         GENRES.push(...new Set(movieGenres.genres.map((x) => x.name)));
       })
-      .catch(() => {
-        /* ignore */
+      .catch((e) => {
+        if (shouldLogTmdbError(e)) console.warn("[meowmovies] genres unavailable");
       });
 
     const [
@@ -594,6 +601,20 @@ export function preloadMovies(forceFresh = false): Promise<PreloadData> {
     ]);
     await genreFetchPromise;
     if (stale()) return emptyCatalog();
+
+    // If every live TMDB fetch failed, fail cleanly instead of poisoning the
+    // live catalog cache with only the 4 fallback Bollywood demo titles.
+    const hasLiveResults =
+      trending.length > 0 ||
+      popular.length > 0 ||
+      bollywood.length > 0 ||
+      latestSeries.length > 0 ||
+      topRated.length > 0 ||
+      nowPlaying.length > 0 ||
+      upcoming.length > 0;
+    if (!hasLiveResults) {
+      return emptyCatalog();
+    }
 
     // Ensure fallback Bollywood demo movies are registered in cache
     for (const bid of DEMO_BOLLYWOOD_IDS) {
@@ -707,7 +728,7 @@ export async function fetchMovieDetails(id: string): Promise<Movie | null> {
     }
   }
 
-  if (typeof window === "undefined" && !hasConfiguredBackend()) return cached ?? null;
+  if (!isTmdbAvailable()) return cached ?? null;
 
   return singleFlight(`movie-details:${cleanId}`, async () => {
     const existing = getMovie(cleanId, "movie");
@@ -780,7 +801,8 @@ export async function fetchMovieDetails(id: string): Promise<Movie | null> {
       upsert(movie);
       detailCache.set(`summary:movie:${movie.id}`, movie);
       return getMovie(movie.id, "movie") || movie;
-    } catch {
+    } catch (e) {
+      if (shouldLogTmdbError(e)) console.warn("[meowmovies] fetchMovieDetails failed", cleanId);
       return getMovie(cleanId, "movie") ?? getDemoMovieById(cleanId) ?? null;
     }
   });
@@ -809,7 +831,7 @@ export async function fetchTvShowDetails(id: string): Promise<Movie | null> {
     const existing = getMovie(cleanId, "tv");
     if (existing) return existing;
 
-    if (typeof window !== "undefined" || hasConfiguredBackend()) {
+    if (isTmdbAvailable()) {
       try {
         const d = await tmdb<{
           id: number;
@@ -875,8 +897,8 @@ export async function fetchTvShowDetails(id: string): Promise<Movie | null> {
         upsert(movie);
         detailCache.set(`summary:tv:${movie.id}`, movie);
         return getMovie(movie.id, "tv") || movie;
-      } catch {
-        /* ignore */
+      } catch (e) {
+        if (shouldLogTmdbError(e)) console.warn("[meowmovies] fetchTvShowDetails failed", cleanId);
       }
     }
 
@@ -932,7 +954,7 @@ export async function fetchTvShowDetails(id: string): Promise<Movie | null> {
 // ── Search ────────────────────────────────────────────────────────────────────
 export async function searchMovies(query: string): Promise<Movie[]> {
   if (!query.trim()) return [];
-  if (typeof window === "undefined" && !hasConfiguredBackend()) {
+  if (!(await ensureTmdbHealth())) {
     const q = query.toLowerCase();
     return MOVIES.filter((m) => m.title.toLowerCase().includes(q));
   }
@@ -950,7 +972,8 @@ export async function searchMovies(query: string): Promise<Movie[]> {
       if (stored) out.push(stored);
     }
     return out;
-  } catch {
+  } catch (e) {
+    if (shouldLogTmdbError(e)) console.warn("[meowmovies] search failed");
     const q = query.toLowerCase();
     return MOVIES.filter((m) => m.title.toLowerCase().includes(q));
   }

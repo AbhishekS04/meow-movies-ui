@@ -8,7 +8,6 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { Capacitor } from "@capacitor/core";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -113,8 +112,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#000000" },
+      {
+        name: "viewport",
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+      },
+      { name: "theme-color", content: "#060608" },
+      { name: "color-scheme", content: "dark" },
       { title: "MeowMovies — Premium Movie Streaming" },
       {
         name: "description",
@@ -160,14 +164,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  // In the static mobile SPA (index.mobile.html + main.mobile.tsx), React mounts
-  // into #root inside an existing <html>/<body> document. Rendering <html>/<body>
-  // inside #root attaches React 19 HostSingleton fibers to documentElement/body
-  // outside #root, causing an infinite loop in React's event ancestor walk.
-  if (typeof document !== "undefined" && document.getElementById("root")) {
-    return <>{children}</>;
-  }
-
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
@@ -196,9 +192,23 @@ function RootShell({ children }: { children: ReactNode }) {
 
   if (!('serviceWorker' in navigator)) return;
 
-  // Native Capacitor shells serve the bundle from localhost and update through
-  // the app store; a service worker there only risks stale assets.
-  if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return;
+  // Never keep a Service Worker active in Vite dev — unhashed /src/*.css & / HTML
+  // would be cached and serve stale code across edits/restarts.
+  if (${import.meta.env.DEV ? "true" : "false"}) {
+    navigator.serviceWorker.getRegistrations().then(function(regs) {
+      regs.forEach(function(reg) { reg.unregister(); });
+    });
+    if (window.caches) {
+      caches.keys().then(function(keys) {
+        keys.forEach(function(k) {
+          if (k.indexOf('STATIC_SHELL') === 0 || k.indexOf('RUNTIME') === 0 || k.indexOf('IMAGE') === 0) {
+            caches.delete(k);
+          }
+        });
+      });
+    }
+    return;
+  }
 
   // ── CRITICAL: Do NOT register a SW on the Vercel origin. ──────────────────
   // meowmovies.vercel.app now serves only a 307 redirect to Netlify.
@@ -313,9 +323,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function LambdaKeepAlive() {
   useEffect(() => {
-    // Skip background keep-alive pings on native mobile to save battery & radio
-    if (Capacitor.isNativePlatform()) return;
-
     const ping = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         const pingUrl = resolveApiUrl("/api/ping") || "/api/ping";

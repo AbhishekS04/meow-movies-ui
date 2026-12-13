@@ -7,17 +7,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [
-      "dist",
-      "dist-mobile",
-      "android",
-      ".output",
-      ".vinxi",
-      ".netlify",
-      ".vercel",
-      "data",
-      "vercel-proxy",
-    ],
+    ignores: ["dist", ".output", ".vinxi", ".netlify", ".vercel", "data", "vercel-proxy"],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

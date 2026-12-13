@@ -20,7 +20,7 @@ import {
   Keyboard,
 } from "lucide-react";
 import { BackendVideoPlayer } from "@/components/BackendVideoPlayer";
-import { apiFetch } from "@/lib/backend";
+import { getShowDetails, getSeasonEpisodes } from "@/routes/api/tv/$id";
 import { MOVIES } from "@/data/movies";
 import { MovieImage } from "@/components/MovieImage";
 import {
@@ -93,8 +93,30 @@ import type { ScoredRecommendation } from "@/lib/recommendations/types";
 // ─── Data loaders ─────────────────────────────────────────────────────────────
 
 async function loadShow(id: string): Promise<TvShow> {
+  if (typeof window === "undefined") {
+    try {
+      return await getShowDetails(id);
+    } catch (err) {
+      const fallback = MOVIES.find((m) => m.id === id);
+      if (fallback) {
+        return {
+          id,
+          name: fallback.title,
+          overview: fallback.description,
+          poster: fallback.poster,
+          backdrop: fallback.backdrop,
+          rating: fallback.rating,
+          year: fallback.year,
+          genres: fallback.genres,
+          seasons: [{ seasonNumber: 1, name: "Season 1", episodeCount: 2 }],
+          imdbId: null,
+        };
+      }
+      throw err;
+    }
+  }
   try {
-    const res = await apiFetch(`/api/tv/${id}`, {
+    const res = await fetch(`/api/tv/${id}`, {
       signal: AbortSignal.timeout(10_000),
       headers: { accept: "application/json" },
     });
@@ -122,7 +144,11 @@ async function loadShow(id: string): Promise<TvShow> {
 
 async function loadEpisodes(showId: string, season: number): Promise<TvEpisode[]> {
   try {
-    const res = await apiFetch(`/api/tv/${showId}?season=${season}`, {
+    if (typeof window === "undefined") {
+      const payload = await getSeasonEpisodes(showId, season);
+      return payload.episodes;
+    }
+    const res = await fetch(`/api/tv/${showId}?season=${season}`, {
       signal: AbortSignal.timeout(10_000),
       headers: { accept: "application/json" },
     });
@@ -765,7 +791,7 @@ function TvWatch() {
           {/* Player — key forces full remount on episode change */}
           <div
             key={`${show.id}-${season}-${episode}`}
-            className="relative w-full rounded-2xl overflow-visible bg-black z-20"
+            className="relative w-full overflow-visible z-20"
           >
             <div
               aria-hidden="true"
@@ -822,6 +848,12 @@ function TvWatch() {
                     markEpisodeWatched(show.id, season, episode);
                     setNextEpCountdown(10);
                   }
+                }
+              }}
+              onEmbedEnded={() => {
+                markEpisodeWatched(show.id, season, episode);
+                if (hasNext) {
+                  setNextEpCountdown(10);
                 }
               }}
             />
@@ -1081,7 +1113,7 @@ function TvWatch() {
 
               {/* ── Episodes tab ── */}
               {panelTab === "episodes" && (
-                <div className="overflow-y-auto max-h-[calc(100vh-220px)] p-2 space-y-1">
+                <div className="overflow-y-auto max-h-[calc(100dvh-220px)] p-2 space-y-1">
                   {/* Season info pill + Unwatched filter */}
                   <div className="flex items-center justify-between px-1 py-1.5 mb-0.5 gap-2">
                     <p className="text-xs font-medium text-muted-foreground truncate">
@@ -1138,7 +1170,7 @@ function TvWatch() {
 
               {/* ── Up Next / Recommendations tab ── */}
               {panelTab === "recommendations" && (
-                <div className="overflow-y-auto max-h-[calc(100vh-220px)] p-2 space-y-1">
+                <div className="overflow-y-auto max-h-[calc(100dvh-220px)] p-2 space-y-1">
                   {recommendations.length === 0 ? (
                     <div className="py-10 text-center px-4">
                       <Sparkles className="h-8 w-8 text-white/20 mx-auto mb-3" />

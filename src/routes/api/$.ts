@@ -33,6 +33,7 @@ const FORWARD_RES_HEADERS = [
   "x-cached-at",
   "x-request-id",
   "content-disposition",
+  "retry-after",
 ];
 
 function handleDemoFallback(splat: string, url: URL, method: string): Response {

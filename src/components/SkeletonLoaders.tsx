@@ -39,8 +39,11 @@ export function SkeletonRow({
 
 export function SkeletonHero() {
   return (
-    <div className="relative h-[86vh] sm:h-[92vh] min-h-[540px] -mt-20 w-full overflow-hidden rounded-none skeleton">
-      <div className="absolute inset-0 flex flex-col justify-end pb-20 sm:pb-28 px-5 md:px-12 gap-4">
+    <div
+      className="relative h-[82svh] sm:h-[88svh] lg:h-[92dvh] min-h-[520px] w-full overflow-hidden rounded-none skeleton"
+      style={{ marginTop: "calc(-4.5rem - var(--safe-top))" }}
+    >
+      <div className="absolute inset-0 flex flex-col justify-end pb-22 sm:pb-28 px-5 md:px-12 gap-4">
         <div className="h-6 w-32 rounded-full skeleton opacity-70" />
         <div className="h-12 sm:h-16 w-72 sm:w-96 rounded-2xl skeleton opacity-70" />
         <div className="h-4 w-28 rounded-full skeleton opacity-60" />

@@ -89,35 +89,37 @@ function Home() {
   return (
     <div className="page-enter">
       {showBanner && (
-        <div className="relative z-30 mx-4 md:mx-10 pt-2 pb-3">
+        <div className="relative z-30 mx-3 sm:mx-4 md:mx-10 pt-1 pb-2">
           <div
-            className={`rounded-2xl glass-liquid-strong px-5 py-4 flex gap-3.5 items-start ${
+            className={`rounded-2xl glass-liquid-strong px-3.5 py-2.5 sm:px-5 sm:py-3.5 flex gap-3 items-center sm:items-start ${
               isDemo ? "border-amber-400/25" : "border-rose-400/25"
             }`}
           >
             <AlertTriangle
-              className={`h-5 w-5 shrink-0 mt-0.5 ${isDemo ? "text-amber-300" : "text-rose-400"}`}
+              className={`h-4 w-4 sm:h-5 sm:w-5 shrink-0 ${isDemo ? "text-amber-300" : "text-rose-400"}`}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-white">
-                {isDemo ? "Offline demo catalog" : "Catalog notice"}
-              </p>
-              <p className="text-xs text-white/65 mt-1">{catalogError}</p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs sm:text-sm font-semibold text-white">
+                  {isDemo ? "Offline demo catalog" : "Catalog notice"}
+                </p>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   disabled={isRetrying}
-                  className="gap-2 cursor-pointer rounded-full glass-pill text-white border-white/15"
+                  className="h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 cursor-pointer rounded-full glass-pill text-white border-white/15"
                   onClick={() => void handleReload()}
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isRetrying ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`h-3 w-3 ${isRetrying ? "animate-spin" : ""}`} />
                   <span>
-                    {isRetrying ? "Checking..." : isDemo ? "Reload Online Catalog" : "Retry TMDB"}
+                    {isRetrying ? "Checking..." : isDemo ? "Reload Online" : "Retry TMDB"}
                   </span>
                 </Button>
               </div>
+              <p className="text-[11px] sm:text-xs text-white/65 mt-0.5 line-clamp-2 sm:line-clamp-none">
+                {catalogError}
+              </p>
             </div>
             <button
               type="button"

@@ -10,7 +10,6 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-dist-mobile
 .output
 .vercel
 .netlify
@@ -21,12 +20,6 @@ dist-mobile
 .env
 .env.*
 !.env.example
-
-# Build & Mobile Artifacts
-/MeowMovies*.apk
-release/
-android/keystore.properties
-android/*.keystore
 
 # Runtime SQLite Databases
 data/*.db

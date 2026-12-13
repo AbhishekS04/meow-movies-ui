@@ -1,24 +1,22 @@
 import { useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { useAmeTheme } from "@/lib/ame-theme";
-import { isNativePlatform } from "@/lib/mobile-bridge";
 
 type LenisInstance = import("lenis").default;
 
 /**
- * SmoothScroll — Lazily loaded Lenis smooth scrolling.
- * Deferred off initial hydration bundle so main JS stays small; pauses card
- * hover popups during active scroll bursts.
+ * SmoothScroll — Lazily loaded Lenis smooth scrolling for fine-pointer web desktops.
+ * Skipped on coarse-pointer touch screens and reduced-motion environments
+ * where native touch/momentum scrolling is faster and prevents gesture interference.
  */
 export function SmoothScroll() {
-  const { isWebDesktopExperience } = useAmeTheme();
   const lenisRef = useRef<LenisInstance | null>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
-    if (!isWebDesktopExperience || isNativePlatform() || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
+    const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reduced) return;
+    if (coarse || reduced) return;
 
     let cancelled = false;
     let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -75,7 +73,7 @@ export function SmoothScroll() {
       instance?.destroy();
       lenisRef.current = null;
     };
-  }, [isWebDesktopExperience]);
+  }, []);
 
   // Reset scroll cleanly on route changes
   useEffect(() => {

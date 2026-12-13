@@ -53,7 +53,7 @@ export function CommandDialogViewport({
   return (
     <CommandDialogPrimitive.Viewport
       className={cn(
-        "fixed inset-0 z-50 flex flex-col items-center px-4 py-[max(--spacing(4),4vh)] sm:py-[10vh]",
+        "fixed inset-0 z-50 flex flex-col items-center px-3 sm:px-4 pt-[calc(max(1rem,4vh)+var(--safe-top))] pb-4 sm:py-[10vh]",
         className,
       )}
       data-slot="command-dialog-viewport"

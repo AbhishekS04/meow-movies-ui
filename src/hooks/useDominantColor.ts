@@ -7,8 +7,6 @@
  */
 
 import { useState, useEffect } from "react";
-import { Capacitor } from "@capacitor/core";
-import { SITE_URL } from "@/lib/site-url";
 
 export type RgbColor = { r: number; g: number; b: number };
 
@@ -129,8 +127,7 @@ function toCorsFriendlySrc(src: string): string {
     .replace(/(\/t\/p\/)(?:w\d+|h\d+|original)(\/)/, "$1w92$2")
     .replace(/(\/api\/tmdb-img\/)(?:w\d+|h\d+|original)(\/)/, "$1w92$2");
   if (downsized.startsWith("https://image.tmdb.org/t/p/")) {
-    const prefix = Capacitor.isNativePlatform() ? `${SITE_URL}/api/tmdb-img/` : "/api/tmdb-img/";
-    return downsized.replace("https://image.tmdb.org/t/p/", prefix);
+    return downsized.replace("https://image.tmdb.org/t/p/", "/api/tmdb-img/");
   }
   return downsized;
 }

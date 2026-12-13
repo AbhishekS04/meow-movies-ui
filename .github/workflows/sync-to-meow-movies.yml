@@ -1,0 +1,182 @@
+name: Sync Push to Main Repo PR
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Optional commit SHA to sync (defaults to current HEAD)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-to-meow-movies-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-pr:
+    name: Open PR on meow-movies
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_SIDE: ui
+      TARGET_REPO: Dheerajkumar69/meow-movies
+      TARGET_BRANCH: main
+      SYNC_TOKEN: ${{ secrets.MEOW_MOVIES_SYNC_TOKEN }}
+
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate diff patch for pushed commits
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          INPUT_SHA: ${{ inputs.commit_sha }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_SHA" ]; then
+            HEAD_SHA="$INPUT_SHA"
+            BASE_SHA="${HEAD_SHA}~1"
+          else
+            HEAD_SHA="$GITHUB_SHA"
+            BASE_SHA="$EVENT_BEFORE"
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            if git rev-parse "${HEAD_SHA}~1" >/dev/null 2>&1; then
+              BASE_SHA="${HEAD_SHA}~1"
+            else
+              echo "has_changes=false" >> "$GITHUB_OUTPUT"
+              echo "Initial commit has no parent diff to sync; skipping."
+              exit 0
+            fi
+          fi
+
+          git diff --binary "$BASE_SHA" "$HEAD_SHA" -- . \
+            ':!.github/workflows/sync-to-meow-movies.yml' \
+            ':!.github/workflows/ci.yml' > /tmp/sync.patch
+
+          if [ ! -s /tmp/sync.patch ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No syncable file changes between $BASE_SHA and $HEAD_SHA."
+            exit 0
+          fi
+
+          SHORT_SHA="$(git rev-parse --short "$HEAD_SHA")"
+          COMMIT_TITLE="$(git log -1 --format=%s "$HEAD_SHA")"
+          AUTHOR_NAME="$(git log -1 --format=%an "$HEAD_SHA")"
+          AUTHOR_EMAIL="$(git log -1 --format=%ae "$HEAD_SHA")"
+
+          {
+            echo "has_changes=true"
+            echo "base_sha=$BASE_SHA"
+            echo "head_sha=$HEAD_SHA"
+            echo "short_sha=$SHORT_SHA"
+            echo "sync_branch=sync/${SOURCE_SIDE}-${SHORT_SHA}"
+            echo "author_name=$AUTHOR_NAME"
+            echo "author_email=$AUTHOR_EMAIL"
+          } >> "$GITHUB_OUTPUT"
+
+          printf '%s\n' "$COMMIT_TITLE" > /tmp/commit_title.txt
+          git log -1 --format=%B "$HEAD_SHA" > /tmp/commit_body.txt
+          git log --format='- `%h` %s (%an)' "${BASE_SHA}..${HEAD_SHA}" > /tmp/commit_list.txt
+          git diff --stat "$BASE_SHA" "$HEAD_SHA" -- . \
+            ':!.github/workflows/sync-to-meow-movies.yml' \
+            ':!.github/workflows/ci.yml' > /tmp/diff_stat.txt
+
+      - name: Verify sync token is configured
+        if: steps.diff.outputs.has_changes == 'true'
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::Missing repository secret MEOW_MOVIES_SYNC_TOKEN. Add a GitHub PAT with Contents (Read & Write) and Pull Requests (Read & Write) access to $TARGET_REPO."
+            exit 1
+          fi
+
+      - name: Clone target repo, apply patch, and open PR
+        if: steps.diff.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MEOW_MOVIES_SYNC_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          BASE_SHA: ${{ steps.diff.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.diff.outputs.head_sha }}
+          SHORT_SHA: ${{ steps.diff.outputs.short_sha }}
+          SYNC_BRANCH: ${{ steps.diff.outputs.sync_branch }}
+          AUTHOR_NAME: ${{ steps.diff.outputs.author_name }}
+          AUTHOR_EMAIL: ${{ steps.diff.outputs.author_email }}
+        run: |
+          rm -rf /tmp/target-repo
+          git clone --branch "$TARGET_BRANCH" "https://x-access-token:${SYNC_TOKEN}@github.com/${TARGET_REPO}.git" /tmp/target-repo
+
+          cd /tmp/target-repo
+          git config user.name "$AUTHOR_NAME"
+          git config user.email "$AUTHOR_EMAIL"
+
+          git checkout -B "$SYNC_BRANCH" "origin/$TARGET_BRANCH"
+
+          # Fetch source blobs so 3-way patch application can resolve common ancestors across split repos
+          git remote add source "$GITHUB_WORKSPACE"
+          git fetch --no-tags source "$HEAD_SHA" "$BASE_SHA" || true
+
+          if ! git apply --index /tmp/sync.patch 2>/tmp/apply.err; then
+            echo "Direct patch apply failed, attempting 3-way merge..."
+            cat /tmp/apply.err
+            if ! git apply --index --3way /tmp/sync.patch; then
+              echo "::error::Patch failed to apply cleanly onto $TARGET_REPO ($TARGET_BRANCH). Resolve manually or sync the diverged files."
+              git status --short
+              exit 1
+            fi
+          fi
+
+          if [ -n "$(git ls-files -u)" ]; then
+            echo "::error::Unmerged conflicts detected after 3-way patch apply:"
+            git ls-files -u
+            exit 1
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Target repository already matches these changes; no PR needed."
+            exit 0
+          fi
+
+          {
+            cat /tmp/commit_body.txt
+            echo ""
+            echo "Synced-from: ${SOURCE_REPO}@${HEAD_SHA}"
+          } > /tmp/final_commit_msg.txt
+
+          git commit -F /tmp/final_commit_msg.txt
+          git push --force-with-lease origin "$SYNC_BRANCH"
+
+          COMMIT_TITLE="$(cat /tmp/commit_title.txt)"
+          PR_TITLE="[${SOURCE_SIDE}] ${COMMIT_TITLE}"
+          {
+            echo "## Synced Changes from \`${SOURCE_REPO}\`"
+            echo ""
+            echo "- **Source:** \`${SOURCE_REPO}\` @ \`${SHORT_SHA}\` (\`${BASE_SHA}\`..\`${HEAD_SHA}\`)"
+            echo "- **Target Branch:** \`${TARGET_BRANCH}\`"
+            echo ""
+            echo "### Commits Included"
+            cat /tmp/commit_list.txt
+            echo ""
+            echo "### Files Changed"
+            echo '```'
+            cat /tmp/diff_stat.txt
+            echo '```'
+            echo ""
+            echo "> Merge this PR to apply these changes into \`${TARGET_REPO}\` (\`${TARGET_BRANCH}\`)."
+          } > /tmp/pr_body.md
+
+          EXISTING_PR="$(gh pr list --repo "$TARGET_REPO" --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --repo "$TARGET_REPO" --title "$PR_TITLE" --body-file /tmp/pr_body.md
+            echo "Updated existing PR #$EXISTING_PR"
+          else
+            gh pr create --repo "$TARGET_REPO" --base "$TARGET_BRANCH" --head "$SYNC_BRANCH" --title "$PR_TITLE" --body-file /tmp/pr_body.md
+          fi

@@ -1,0 +1,721 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-cyan: var(--cyan);
+  --color-violet: var(--violet);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning: var(--warning);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
+  --color-info-foreground: var(--info-foreground);
+  --color-info: var(--info);
+
+  --animate-fade-in: fade-in 0.4s cubic-bezier(0.2, 0, 0, 1);
+  --animate-scale-in: scale-in 0.25s cubic-bezier(0.2, 0, 0, 1);
+  --animate-slide-up: slide-up 0.5s cubic-bezier(0.2, 0, 0, 1);
+  --animate-shimmer: shimmer 2s linear infinite;
+  --animate-hero-enter: hero-enter 0.9s cubic-bezier(0.2, 0, 0, 1);
+  --animate-aurora: aurora 8s ease-in-out infinite alternate;
+  --animate-shimmer-slide: shimmer-slide var(--speed, 3s) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed, 3s) * 2) infinite linear;
+  --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes shimmer {
+    0% {
+      background-position: -1000px 0;
+    }
+    100% {
+      background-position: 1000px 0;
+    }
+  }
+  @keyframes hero-enter {
+    from {
+      opacity: 0;
+      transform: translateY(36px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes aurora {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+  @keyframes shimmer-slide {
+    to {
+      transform: translate(calc(100cqw - 100%), 0);
+    }
+  }
+  @keyframes spin-around {
+    0% {
+      transform: translateZ(0) rotate(0);
+    }
+    15%,
+    35% {
+      transform: translateZ(0) rotate(90deg);
+    }
+    65%,
+    85% {
+      transform: translateZ(0) rotate(270deg);
+    }
+    100% {
+      transform: translateZ(0) rotate(360deg);
+    }
+  }
+  @keyframes toast-success-odd {
+    0% {
+      scale: 1;
+    }
+    30% {
+      scale: 1.025;
+    }
+    60% {
+      scale: 0.99;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+  @keyframes toast-error-odd {
+    0% {
+      translate: 0 0;
+    }
+    25% {
+      translate: -3px 0;
+    }
+    50% {
+      translate: 3px 0;
+    }
+    75% {
+      translate: -3px 0;
+    }
+    100% {
+      translate: 0 0;
+    }
+  }
+  @keyframes toast-success-even {
+    0% {
+      scale: 1;
+    }
+    30% {
+      scale: 1.025;
+    }
+    60% {
+      scale: 0.99;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+  @keyframes toast-error-even {
+    0% {
+      translate: 0 0;
+    }
+    25% {
+      translate: -3px 0;
+    }
+    50% {
+      translate: 3px 0;
+    }
+    75% {
+      translate: -3px 0;
+    }
+    100% {
+      translate: 0 0;
+    }
+  }
+}
+
+/* Hero progress bar fill animation — duration controlled by JS */
+@keyframes heroProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Ambient subtle rim drift per Ame GlassEffect.kt (25deg-65deg over 7s) */
+@property --ame-rim-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 25deg;
+}
+
+@keyframes ameRimDrift {
+  0% {
+    --ame-rim-angle: 25deg;
+  }
+  50% {
+    --ame-rim-angle: 65deg;
+  }
+  100% {
+    --ame-rim-angle: 25deg;
+  }
+}
+
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(-0.8%, -0.6%, 0);
+  }
+}
+
+:root {
+  color-scheme: dark;
+  --radius: 1rem;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
+
+  /* ── Ame Design System Tokens (Pure Cinema Obsidian Black) ─────────────── */
+  --bg-floor: #060608;
+  --bg-raised: #0c0d10;
+  --ink: #f7f8fa;
+  --ink-dim: rgba(247, 248, 250, 0.66);
+  --ink-faint: rgba(247, 248, 250, 0.42);
+  --ame-accent: #e4e4e7;
+  --ame-accent-rgb: 228, 228, 231;
+  --ame-page-bg: #060608;
+  --bg-page: var(--ame-page-bg, #060608);
+  --ame-green: #22c55e;
+  --ame-rose: #f43f5e;
+
+  /* ── Live Liquid Glass Tuner Parameters ──────────────────────────────── */
+  --glass-blur: 20px;
+  --glass-vibrancy: 1.7;
+  --glass-surface-opacity: 0.1;
+  --glass-surface-strong: 0.16;
+  --glass-rim-opacity: 0.24;
+  --glass-tint-strength: 0.16;
+  --glass-lens-depth: 0.45;
+
+  /* ── Semantic Mapping for coss / Cult UI / Magic UI / React Bits ──────── */
+  --background: var(--ame-page-bg);
+  --foreground: var(--ink);
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-elevated: rgba(255, 255, 255, 0.14);
+  --card: rgba(16, 17, 23, 0.42);
+  --card-foreground: var(--ink);
+  --popover: rgba(15, 16, 22, 0.56);
+  --popover-foreground: var(--ink);
+  --primary: var(--ame-accent);
+  --primary-foreground: #0b0d10;
+  --secondary: rgba(255, 255, 255, 0.1);
+  --secondary-foreground: var(--ink);
+  --muted: rgba(255, 255, 255, 0.08);
+  --muted-foreground: rgba(247, 248, 250, 0.66);
+  --accent: rgba(255, 255, 255, 0.12);
+  --accent-foreground: var(--ink);
+  --destructive: #f43f5e;
+  --destructive-foreground: #ff8095;
+  --border: rgba(255, 255, 255, 0.14);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: var(--ame-accent);
+  --cyan: #00e5ff;
+  --violet: #a855f7;
+  --info: #38bdf8;
+  --info-foreground: #bae6fd;
+  --success: #22c55e;
+  --success-foreground: #86efac;
+  --warning: #f59e0b;
+  --warning-foreground: #fde68a;
+}
+
+.dark {
+  --destructive-foreground: #ff8095;
+  --info: #38bdf8;
+  --info-foreground: #bae6fd;
+  --success: #22c55e;
+  --success-foreground: #86efac;
+  --warning: #f59e0b;
+  --warning-foreground: #fde68a;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background: var(--ame-page-bg, #0a0a0c);
+  color: var(--ink, #f7f8fa);
+  transition: background-color 600ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--ame-page-bg, #0a0a0c);
+    color: var(--ink, #f7f8fa);
+    font-family:
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Display",
+      ui-sans-serif,
+      system-ui,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  h1,
+  h2,
+  h3 {
+    font-family:
+      "Plus Jakarta Sans",
+      "Inter",
+      -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Display",
+      ui-sans-serif,
+      system-ui,
+      sans-serif;
+    letter-spacing: -0.03em;
+  }
+  h4 {
+    letter-spacing: -0.015em;
+  }
+}
+
+/* ── Ame Editorial Typography Utilities ─────────────────────────────────── */
+@utility ame-display {
+  font-family:
+    "Plus Jakarta Sans",
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Display",
+    sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+
+@utility ame-headline {
+  font-family:
+    "Plus Jakarta Sans",
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Display",
+    sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+@utility ame-kicker {
+  font-family: "Inter", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* ── Pure Liquid Glass Surface Utilities ─────────────────────────────────── */
+@utility glass-liquid {
+  background:
+    linear-gradient(
+      0deg,
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14)),
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14))
+    ),
+    rgba(14, 15, 20, calc(0.28 + var(--glass-surface-opacity, 0.1)));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-vibrancy, 1.7));
+  backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-vibrancy, 1.7));
+  border: 1px solid rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.9)),
+    0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+@utility glass-liquid-strong {
+  background:
+    linear-gradient(
+      0deg,
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14)),
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14))
+    ),
+    rgba(12, 13, 18, calc(0.52 + var(--glass-surface-strong, 0.16) * 0.65));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.35))
+    saturate(calc(var(--glass-vibrancy, 1.7) * 1.05));
+  backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.35))
+    saturate(calc(var(--glass-vibrancy, 1.7) * 1.05));
+  border: 1px solid rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.85));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.95)),
+    0 26px 64px rgba(0, 0, 0, 0.68);
+}
+
+@utility glass-pill {
+  background:
+    linear-gradient(
+      0deg,
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14)),
+      rgba(var(--ame-accent-rgb, 228, 228, 231), calc(var(--glass-tint-strength, 0.14) * 0.14))
+    ),
+    rgba(255, 255, 255, calc(0.05 + var(--glass-surface-opacity, 0.1) * 0.35));
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 0.75))
+    saturate(var(--glass-vibrancy, 1.7));
+  backdrop-filter: blur(calc(var(--glass-blur, 20px) * 0.75)) saturate(var(--glass-vibrancy, 1.7));
+  border: 1px solid rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.85));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.95)),
+    0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* Raised / sunken optical lens selection puck */
+@utility glass-puck {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
+@utility glass {
+  background: rgba(13, 14, 19, calc(0.32 + var(--glass-surface-opacity, 0.1)));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-vibrancy, 1.7));
+  backdrop-filter: blur(var(--glass-blur, 20px)) saturate(var(--glass-vibrancy, 1.7));
+  border: 1px solid rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.7));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@utility glass-premium {
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.25)) saturate(180%);
+  backdrop-filter: blur(calc(var(--glass-blur, 20px) * 1.25)) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, calc(var(--glass-rim-opacity, 0.22) * 0.95));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+@utility soft-shadow {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+@utility ame-buffered-bar {
+  background: linear-gradient(90deg, #00e5ff 0%, #a855f7 55%, #ffffff 100%);
+}
+
+@utility glass-rim-animated {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      var(--ame-rim-angle, 25deg),
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.06) 42%,
+      rgba(var(--ame-accent-rgb, 228, 228, 231), 0.28) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: ameRimDrift 7s ease-in-out infinite;
+  }
+}
+
+@utility animate-ken-burns {
+  animation: kenBurnsSlow 14s ease-out forwards;
+  will-change: transform;
+}
+
+@utility touch-hit-expand {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
+/* Editorial Top 10 outlined rank numerals */
+.top10-rank-num {
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  color: rgba(10, 10, 14, 0.72);
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.38);
+  text-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+  transition:
+    -webkit-text-stroke-color 250ms ease,
+    color 250ms ease,
+    transform 250ms ease;
+}
+
+.group\/ranked:hover .top10-rank-num {
+  -webkit-text-stroke-color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.9);
+  color: rgba(var(--ame-accent-rgb, 228, 228, 231), 0.16);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-liquid,
+  .glass-liquid-strong,
+  .glass-pill,
+  .glass-premium,
+  .glass {
+    background: #14141a;
+  }
+}
+
+/* Utilities */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  &::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
+  }
+}
+
+@utility text-gradient {
+  background: linear-gradient(100deg, #f7f8fa 0%, #c9b8ff 48%, var(--ame-accent, #7c5ce6) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility text-gradient-primary {
+  background: linear-gradient(135deg, #f7f8fa 0%, var(--ame-accent, #7c5ce6) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility hero-fade-bottom {
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
+
+/* Skeleton shimmer */
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  background-size: 1000px 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+.row-scroll {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  contain: layout style;
+}
+
+/* ── Mobile & Web global fixes ─────────────────────────────────────────── */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+@media (max-width: 640px) {
+  button[data-touch-min],
+  a[data-touch-min] {
+    min-height: 40px;
+  }
+}
+
+@media (min-width: 480px) {
+  .xs\:flex {
+    display: flex;
+  }
+  .xs\:hidden {
+    display: none;
+  }
+}
+
+/* ── Player fullscreen — override aspect-ratio/max-height constraints ───── */
+.meow-player-container:fullscreen,
+.meow-player-container:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  aspect-ratio: unset !important;
+  border-radius: 0 !important;
+  background: #000;
+}
+
+.meow-player-container:fullscreen iframe,
+.meow-player-container:-webkit-full-screen iframe {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Page transition fade */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.page-enter {
+  animation: pageFadeIn 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans", "Inter", "Outfit", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Compositor-only text shimmer (stays within 0%..100% so bg-no-repeat never clips text) */
+@keyframes meowShinySweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+/* Smooth scrolling & Lenis helpers (no conflicting native CSS scroll-behavior) */
+html {
+  overscroll-behavior-y: none;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+/* Prevent card hover/scale popups mid-scroll */
+html.is-scrolling .row-scroll > div {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

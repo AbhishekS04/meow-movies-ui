@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Powered-By", "value": "MeowMovies" },
+        {
+          "key": "Permissions-Policy",
+          "value": "fullscreen=*, autoplay=*, picture-in-picture=*, encrypted-media=*"
+        }
+      ]
+    }
+  ]
+}

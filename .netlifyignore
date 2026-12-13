@@ -1,0 +1,14 @@
+# Large data/catalog markdown files - not needed for deployment
+*.md
+!README.md
+
+# Local development
+.env
+.env.local
+.env.*.local
+
+# Misc
+node_modules/
+.git/
+micro-bot/
+workers/

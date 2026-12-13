@@ -1,0 +1,14 @@
+# micro-bot runs on Render, NOT on Vercel.
+# Excluding it prevents Vercel from running micro-bot's postinstall script
+# which downloads ~300MB of Chromium on every build (adds 4-5 min per deploy).
+micro-bot/
+
+# Also exclude large markdown catalog files — not needed for the build
+1hd_catalog.md
+1shows.md
+flickystream.md
+moviebox_catalog.md
+popcornmovies.md
+primeshow.md
+vegamovies.md
+bulletproofing.mf

@@ -31,6 +31,7 @@ import type {
 } from "@/lib/recommendations/types";
 import type { Movie } from "@/data/movies";
 import { isAdminOrWarmAuthorized } from "@/lib/auth.server";
+import { BackendHttpError, fetchBackendJson, getServerBackendUrl } from "@/lib/backend";
 import { tmdbServerGet as tmdbGet } from "@/lib/tmdb-server-fetch";
 
 const IMG_BASE = "https://image.tmdb.org/t/p";
@@ -343,6 +344,37 @@ export type MovieDetailPayload = {
   cachedAt: number;
 };
 
+async function resolveDetailPayload(
+  id: string,
+  preferredType: MediaKind,
+  forceRefresh = false,
+): Promise<MovieDetailPayload> {
+  if (typeof window === "undefined" && getServerBackendUrl()) {
+    try {
+      const qs = new URLSearchParams({ type: preferredType });
+      if (forceRefresh) qs.set("refresh", "1");
+      return await fetchBackendJson<MovieDetailPayload>(`/api/movie/${id}?${qs.toString()}`, {
+        timeoutMs: 12_000,
+      });
+    } catch (err) {
+      if (err instanceof BackendHttpError && err.status === 404) {
+        throw new TmdbNotFoundError("Title not found");
+      }
+      throw err;
+    }
+  }
+  const resolved = await fetchDetailAndSimilar(id, preferredType);
+  return {
+    movie: resolved.movie,
+    similar: resolved.similar,
+    recommendations: resolved.recommendations,
+    trailerKey: resolved.trailerKey,
+    logoUrl: resolved.logoUrl,
+    collection: resolved.collection,
+    cachedAt: Date.now(),
+  };
+}
+
 async function getDetailWithSource(
   id: string,
   forceRefresh = false,
@@ -359,7 +391,7 @@ async function getDetailWithSource(
       const payload = cached.data as MovieDetailPayload;
       // Stale-while-revalidate: refresh quietly in background if stale and circuit isn't open
       if (Date.now() > cached.staleAt && tmdbCircuit.currentState !== "open") {
-        void bgRefreshDetail(id);
+        void bgRefreshDetail(id, preferredType);
       }
       return { payload, cached: true };
     }
@@ -373,9 +405,9 @@ async function getDetailWithSource(
   }
 
   const payload = await singleFlight(key, async () => {
-    let resolved: Awaited<ReturnType<typeof fetchDetailAndSimilar>>;
+    let result: MovieDetailPayload;
     try {
-      resolved = await fetchDetailAndSimilar(id, preferredType);
+      result = await resolveDetailPayload(id, preferredType, forceRefresh);
       tmdbCircuit.success();
     } catch (err) {
       if (err instanceof TmdbNotFoundError) {
@@ -387,15 +419,6 @@ async function getDetailWithSource(
       throw err;
     }
 
-    const result: MovieDetailPayload = {
-      movie: resolved.movie,
-      similar: resolved.similar,
-      recommendations: resolved.recommendations,
-      trailerKey: resolved.trailerKey,
-      logoUrl: resolved.logoUrl,
-      collection: resolved.collection,
-      cachedAt: Date.now(),
-    };
     detailCache.set(key, result);
     return result;
   });
@@ -408,20 +431,11 @@ export async function getDetail(id: string, forceRefresh = false): Promise<Movie
   return payload;
 }
 
-async function bgRefreshDetail(id: string): Promise<void> {
+async function bgRefreshDetail(id: string, preferredType: MediaKind = "movie"): Promise<void> {
   try {
     await singleFlight(`bg:movie:${id}`, async () => {
-      const { movie, similar, recommendations, trailerKey, logoUrl, collection } =
-        await fetchDetailAndSimilar(id);
-      detailCache.set(`movie:${id}`, {
-        movie,
-        similar,
-        recommendations,
-        trailerKey,
-        logoUrl,
-        collection,
-        cachedAt: Date.now(),
-      });
+      const fresh = await resolveDetailPayload(id, preferredType, false);
+      detailCache.set(`movie:${id}`, fresh);
       tmdbCircuit.success();
     });
   } catch {

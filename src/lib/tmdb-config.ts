@@ -4,6 +4,8 @@
  * Supports both Vite build-time (import.meta.env) and Node.js SSR runtime (process.env).
  */
 
+import { getServerBackendUrl } from "@/lib/backend";
+
 export function cleanEnvValue(val: unknown): string | undefined {
   if (!val) return undefined;
   const s = String(val).trim();
@@ -68,12 +70,13 @@ export function addTmdbApiKey(url: URL): void {
 }
 
 export function assertTmdbConfigured(): void {
-  // In browser contexts using same-origin /api/tmdb proxy (or custom proxy),
-  // server-side TMDB credentials handle authentication.
+  // In browser contexts using same-origin /api/tmdb proxy (or on SSR backed by BACKEND_URL),
+  // backend/server-side TMDB credentials handle authentication.
   if (typeof window !== "undefined") return;
+  if (getServerBackendUrl()) return;
   if (!getTmdbCredentials().configured) {
     throw new Error(
-      "TMDB is not configured. Add TMDB_API_KEY/TMDB_ACCESS_TOKEN (or VITE_TMDB_*) to .env and restart the server.",
+      "TMDB is not configured. Add TMDB_API_KEY/TMDB_ACCESS_TOKEN (or BACKEND_URL) to .env and restart the server.",
     );
   }
 }

@@ -9,32 +9,8 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
-import { getBackendServiceHeaders, getServerBackendUrl } from "@/lib/backend";
+import { getServerBackendUrl, proxyRequestToBackend } from "@/lib/backend";
 import { getDemoCatalog, getDemoMovieById } from "@/data/demo-catalog";
-
-const FORWARD_REQ_HEADERS = [
-  "accept",
-  "content-type",
-  "range",
-  "if-none-match",
-  "if-modified-since",
-  "authorization",
-  "x-admin-password",
-  "x-request-id",
-  "user-agent",
-];
-
-const FORWARD_RES_HEADERS = [
-  "content-type",
-  "cache-control",
-  "etag",
-  "vary",
-  "x-cache-source",
-  "x-cached-at",
-  "x-request-id",
-  "content-disposition",
-  "retry-after",
-];
 
 function handleDemoFallback(splat: string, url: URL, method: string): Response {
   const clean = splat.replace(/^\/+/, "");
@@ -177,53 +153,7 @@ async function proxyToBackend(request: Request, splat: string): Promise<Response
     return handleDemoFallback(splat, url, request.method);
   }
 
-  const target = `${backendUrl}/api/${splat.replace(/^\/+/, "")}${url.search}`;
-  const headers = new Headers();
-
-  for (const name of FORWARD_REQ_HEADERS) {
-    const val = request.headers.get(name);
-    if (val) headers.set(name, val);
-  }
-  const serviceHeaders = getBackendServiceHeaders();
-  for (const [k, v] of Object.entries(serviceHeaders)) {
-    headers.set(k, v);
-  }
-
-  const clientIp =
-    request.headers.get("x-forwarded-for") || request.headers.get("cf-connecting-ip");
-  if (clientIp) headers.set("x-forwarded-for", clientIp);
-
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  try {
-    const upstreamRes = await fetch(target, {
-      method: request.method,
-      headers,
-      body: hasBody ? request.body : undefined,
-      // @ts-expect-error Node/Undici duplex option when forwarding ReadableStream bodies
-      duplex: hasBody ? "half" : undefined,
-      signal: request.signal,
-    });
-
-    const outHeaders = new Headers();
-    for (const name of FORWARD_RES_HEADERS) {
-      const val = upstreamRes.headers.get(name);
-      if (val) outHeaders.set(name, val);
-    }
-
-    return new Response(upstreamRes.body, {
-      status: upstreamRes.status,
-      statusText: upstreamRes.statusText,
-      headers: outHeaders,
-    });
-  } catch (err) {
-    return Response.json(
-      {
-        error: "Backend unreachable",
-        detail: err instanceof Error ? err.message : "Network error",
-      },
-      { status: 502, headers: { "cache-control": "no-store" } },
-    );
-  }
+  return proxyRequestToBackend(request, `/api/${splat.replace(/^\/+/, "")}${url.search}`);
 }
 
 export const Route = createFileRoute("/api/$")({

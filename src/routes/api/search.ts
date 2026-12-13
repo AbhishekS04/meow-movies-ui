@@ -14,6 +14,7 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
+import { getServerBackendUrl, proxyRequestToBackend } from "@/lib/backend";
 import {
   searchCache,
   trendingCache,
@@ -190,6 +191,9 @@ export const Route = createFileRoute("/api/search")({
 
 export async function handleSearch(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  if (getServerBackendUrl()) {
+    return proxyRequestToBackend(request, `/api/search${url.search}`);
+  }
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY_LENGTH);
   const type = url.searchParams.get("type") ?? "movie";
   const page = parseSafePage(url.searchParams.get("page"), 500);

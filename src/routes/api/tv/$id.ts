@@ -59,6 +59,7 @@ export type TvEpisodesPayload = {
 };
 
 import { isAdminOrWarmAuthorized } from "@/lib/auth.server";
+import { BackendHttpError, fetchBackendJson, getServerBackendUrl } from "@/lib/backend";
 import { tmdbServerGet as tmdbGet } from "@/lib/tmdb-server-fetch";
 
 // ── TMDB helpers ─────────────────────────────────────────────────────────────
@@ -158,6 +159,21 @@ async function fetchShowDetails(id: string): Promise<TvShow> {
   };
 }
 
+async function resolveShowDetails(id: string, forceRefresh = false): Promise<TvShow> {
+  if (typeof window === "undefined" && getServerBackendUrl()) {
+    try {
+      const suffix = forceRefresh ? "?refresh=1" : "";
+      return await fetchBackendJson<TvShow>(`/api/tv/${id}${suffix}`, { timeoutMs: 12_000 });
+    } catch (err) {
+      if (err instanceof BackendHttpError && err.status === 404) {
+        throw new TmdbNotFoundError("Show not found");
+      }
+      throw err;
+    }
+  }
+  return fetchShowDetails(id);
+}
+
 async function getShowDetailsWithSource(
   id: string,
   forceRefresh = false,
@@ -173,7 +189,7 @@ async function getShowDetailsWithSource(
       if (Date.now() > cached.staleAt && tmdbCircuit.currentState !== "open") {
         void singleFlight(`bg:${key}`, async () => {
           try {
-            const fresh = await fetchShowDetails(id);
+            const fresh = await resolveShowDetails(id);
             detailCache.set(key, fresh);
             tmdbCircuit.success();
           } catch {
@@ -193,7 +209,7 @@ async function getShowDetailsWithSource(
 
   const payload = await singleFlight(key, async () => {
     try {
-      const details = await fetchShowDetails(id);
+      const details = await resolveShowDetails(id, forceRefresh);
       detailCache.set(key, details);
       tmdbCircuit.success();
       return details;
@@ -243,6 +259,28 @@ async function fetchSeasonEpisodes(id: string, season: number): Promise<TvEpisod
   }));
 }
 
+async function resolveSeasonEpisodes(
+  id: string,
+  season: number,
+  forceRefresh = false,
+): Promise<TvEpisode[]> {
+  if (typeof window === "undefined" && getServerBackendUrl()) {
+    try {
+      const qs = new URLSearchParams({ season: String(season) });
+      if (forceRefresh) qs.set("refresh", "1");
+      return await fetchBackendJson<TvEpisode[]>(`/api/tv/${id}?${qs.toString()}`, {
+        timeoutMs: 12_000,
+      });
+    } catch (err) {
+      if (err instanceof BackendHttpError && err.status === 404) {
+        throw new TmdbNotFoundError("Season not found");
+      }
+      throw err;
+    }
+  }
+  return fetchSeasonEpisodes(id, season);
+}
+
 async function getSeasonEpisodesWithSource(
   id: string,
   season: number,
@@ -259,7 +297,7 @@ async function getSeasonEpisodesWithSource(
       if (Date.now() > cached.staleAt && tmdbCircuit.currentState !== "open") {
         void singleFlight(`bg:${key}`, async () => {
           try {
-            const episodes = await fetchSeasonEpisodes(id, season);
+            const episodes = await resolveSeasonEpisodes(id, season);
             detailCache.set(key, { episodes, cachedAt: Date.now() });
             tmdbCircuit.success();
           } catch {
@@ -279,7 +317,7 @@ async function getSeasonEpisodesWithSource(
 
   const payload = await singleFlight(key, async () => {
     try {
-      const episodes = await fetchSeasonEpisodes(id, season);
+      const episodes = await resolveSeasonEpisodes(id, season, forceRefresh);
       const result: TvEpisodesPayload = { episodes, cachedAt: Date.now() };
       detailCache.set(key, result);
       tmdbCircuit.success();

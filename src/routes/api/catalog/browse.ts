@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getServerBackendUrl, proxyRequestToBackend } from "@/lib/backend";
 import { getTmdbCredentials, GENRE_ID_MAP, GENRE_NAME_MAP as GENRE_MAP } from "@/lib/tmdb-config";
 import { getTmdbApiBase, isForceDemoCatalog } from "@/lib/tmdb-api-base";
 import {
@@ -216,6 +217,10 @@ export async function handleBrowse(request: Request): Promise<Response> {
       { error: "Invalid endpoint" },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
+  }
+
+  if (getServerBackendUrl()) {
+    return proxyRequestToBackend(request, `/api/catalog/browse${url.search}`);
   }
 
   // Virtual page — clamped safely to [1, MAX_VIRTUAL_PAGE]

@@ -131,4 +131,207 @@ describe("MeowMovies UI Suite", () => {
     expect(rootRoute).toContain("interactive-widget=resizes-content");
     expect(rootRoute).not.toContain("user-scalable=no");
   });
+
+  it("loads catalog, browse, search, movie, and TV metadata from BACKEND_URL without TMDB keys", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url);
+        if (url.pathname === "/api/catalog/preload") {
+          return Response.json({
+            catalog: {
+              movies: [
+                {
+                  id: "999",
+                  title: "Backend Supplied Movie",
+                  year: 2025,
+                  runtime: "2h 0m",
+                  rating: 8.5,
+                  maturity: "PG-13",
+                  genres: ["Action"],
+                  description: "Served from backend",
+                  backdrop: "https://image.tmdb.org/t/p/w1280/abc.jpg",
+                  poster: "https://image.tmdb.org/t/p/w500/abc.jpg",
+                  cast: [],
+                  director: "Test",
+                  language: "en",
+                  country: "US",
+                  studio: "Studio",
+                },
+              ],
+              featured: ["999"],
+              genres: ["Action"],
+              rows: [{ title: "Trending This Week", ids: ["999"] }],
+            },
+            catalogError: null,
+            isDemo: false,
+          });
+        }
+        if (url.pathname === "/api/catalog/browse") {
+          return Response.json({
+            results: [
+              {
+                id: 888,
+                title: "Browse From Backend",
+                release_date: "2025-02-01",
+                poster_path: "/p.jpg",
+                backdrop_path: "/b.jpg",
+                genre_ids: [28],
+                vote_average: 7.9,
+              },
+            ],
+            total_pages: 3,
+            total_results: 60,
+          });
+        }
+        if (url.pathname === "/api/search") {
+          return Response.json({
+            movies: [
+              {
+                id: "777",
+                title: "Search From Backend",
+                year: 2024,
+                runtime: "1h 45m",
+                rating: 7.4,
+                maturity: "PG-13",
+                genres: ["Action"],
+                description: "",
+                backdrop: "",
+                poster: "https://image.tmdb.org/t/p/w500/s.jpg",
+                cast: [],
+                director: "",
+                language: "en",
+                country: "",
+                studio: "",
+              },
+            ],
+            totalPages: 1,
+            totalResults: 1,
+            page: 1,
+          });
+        }
+        if (url.pathname === "/api/movie/999") {
+          return Response.json({
+            movie: {
+              id: "999",
+              title: "Backend Supplied Movie",
+              year: 2025,
+              runtime: "2h 0m",
+              rating: 8.5,
+              maturity: "PG-13",
+              genres: ["Action"],
+              description: "Served from backend",
+              backdrop: "",
+              poster: "",
+              cast: [],
+              director: "Test",
+              language: "en",
+              country: "US",
+              studio: "Studio",
+            },
+            similar: [],
+            cachedAt: Date.now(),
+          });
+        }
+        if (url.pathname === "/api/tv/456") {
+          if (url.searchParams.get("season") === "1") {
+            return Response.json([
+              {
+                episodeNumber: 1,
+                name: "Backend Pilot",
+                overview: "Ep 1",
+                airDate: "2025-01-01",
+                still: "",
+                runtime: 42,
+                rating: 8.1,
+              },
+            ]);
+          }
+          return Response.json({
+            id: "456",
+            name: "Backend Show",
+            overview: "Show from backend",
+            poster: "",
+            backdrop: "",
+            rating: 8.6,
+            year: 2025,
+            genres: ["Drama"],
+            seasons: [{ seasonNumber: 1, name: "Season 1", episodeCount: 1 }],
+            imdbId: "tt1234567",
+            cachedAt: Date.now(),
+          });
+        }
+        return Response.json({ ok: true });
+      },
+    });
+
+    const savedWindow = (globalThis as any).window;
+    const prevBackend = process.env.BACKEND_URL;
+    const prevKey = process.env.VITE_TMDB_API_KEY;
+    const prevTok = process.env.VITE_TMDB_ACCESS_TOKEN;
+
+    try {
+      (globalThis as any).window = undefined;
+      process.env.BACKEND_URL = server.url.origin;
+      delete process.env.VITE_TMDB_API_KEY;
+      delete process.env.VITE_TMDB_ACCESS_TOKEN;
+
+      const { clearAllAppCaches } = await import("../src/lib/app-cache");
+      const { loadCatalog } = await import("../src/lib/load-catalog");
+      const { loadCatalogPage } = await import("../src/lib/catalog-loader");
+      const { getDetail } = await import("../src/routes/api/movie/$id");
+      const { getShowDetails, getSeasonEpisodes } = await import("../src/routes/api/tv/$id");
+      const { assertTmdbConfigured } = await import("../src/lib/tmdb-config");
+      const { getTmdbApiBase } = await import("../src/lib/tmdb-api-base");
+      const { handleBrowse } = await import("../src/routes/api/catalog/browse");
+      const { handleSearch } = await import("../src/routes/api/search");
+
+      clearAllAppCaches();
+
+      expect(() => assertTmdbConfigured()).not.toThrow();
+      expect(getTmdbApiBase()).toBe(`${server.url.origin}/api/tmdb`);
+
+      const cat = await loadCatalog(true);
+      expect(cat.isDemo).toBe(false);
+      expect(cat.catalog.movies[0]?.title).toBe("Backend Supplied Movie");
+
+      const browsePage = await loadCatalogPage({ endpoint: "movie/popular", page: 1 });
+      expect(browsePage.movies[0]?.title).toBe("Browse From Backend");
+
+      const searchPage = await loadCatalogPage({ endpoint: "search/movie", query: "test", page: 1 });
+      expect(searchPage.movies[0]?.title).toBe("Search From Backend");
+
+      const movieDetail = await getDetail("999", true);
+      expect(movieDetail.movie.title).toBe("Backend Supplied Movie");
+
+      const tvShow = await getShowDetails("456", true);
+      expect(tvShow.name).toBe("Backend Show");
+
+      const eps = await getSeasonEpisodes("456", 1, true);
+      expect(eps.episodes[0]?.name).toBe("Backend Pilot");
+
+      const browseRes = await handleBrowse(
+        new Request("http://localhost:8080/api/catalog/browse?endpoint=movie/popular&page=1"),
+      );
+      expect(browseRes.status).toBe(200);
+      const browseJson = (await browseRes.json()) as { results: Array<{ title: string }> };
+      expect(browseJson.results[0]?.title).toBe("Browse From Backend");
+
+      const searchRes = await handleSearch(
+        new Request("http://localhost:8080/api/search?q=test&type=movie&page=1"),
+      );
+      expect(searchRes.status).toBe(200);
+      const searchJson = (await searchRes.json()) as { movies: Array<{ title: string }> };
+      expect(searchJson.movies[0]?.title).toBe("Search From Backend");
+    } finally {
+      (globalThis as any).window = savedWindow;
+      if (prevBackend === undefined) delete process.env.BACKEND_URL;
+      else process.env.BACKEND_URL = prevBackend;
+      if (prevKey === undefined) delete process.env.VITE_TMDB_API_KEY;
+      else process.env.VITE_TMDB_API_KEY = prevKey;
+      if (prevTok === undefined) delete process.env.VITE_TMDB_ACCESS_TOKEN;
+      else process.env.VITE_TMDB_ACCESS_TOKEN = prevTok;
+      server.stop(true);
+    }
+  });
 });

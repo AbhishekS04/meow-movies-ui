@@ -238,11 +238,11 @@ export const detailCache = new LruCache<unknown>(
   7 * 24 * 60 * 60_000,
 );
 
-/** Trending/popular catalog pages: 1h TTL, stale after 30min, 50 entries */
-export const trendingCache = new LruCache<unknown>(50, 60 * 60_000, 30 * 60_000);
+/** Trending/popular catalog pages: 2h TTL, stale after 20min (SWR), 100 entries */
+export const trendingCache = new LruCache<unknown>(100, 2 * 60 * 60_000, 20 * 60_000);
 
-/** Full catalog preload snapshot: 1h TTL, stale after 30min (SWR) */
-export const catalogCache = new LruCache<unknown>(5, 60 * 60_000, 30 * 60_000);
+/** Full catalog preload snapshot: 6h TTL, stale after 15min (SWR) */
+export const catalogCache = new LruCache<unknown>(5, 6 * 60 * 60_000, 15 * 60_000);
 
 /** Shared circuit breaker for all TMDB calls */
 export const tmdbCircuit = new CircuitBreaker(3, 5 * 60_000);

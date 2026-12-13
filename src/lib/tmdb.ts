@@ -2,6 +2,7 @@
 import { tmdbImageUrl, type TmdbImageSize } from "@/lib/tmdb-images";
 import { getTmdbApiBase, isForceDemoCatalog } from "@/lib/tmdb-api-base";
 import { assertTmdbConfigured, getTmdbCredentials } from "@/lib/tmdb-config";
+import { getBackendServiceHeaders, getServerBackendUrl } from "@/lib/backend";
 import { registerCacheClearer } from "@/lib/app-cache";
 import {
   isTmdbAvailable,
@@ -156,9 +157,13 @@ export function clearTmdbMemCache(): void {
 registerCacheClearer(clearTmdbMemCache);
 
 function authHeaders(url: URL): HeadersInit {
-  const { accessToken, apiKey } = getTmdbCredentials();
   const headers: Record<string, string> = { accept: "application/json" };
+  if (typeof window === "undefined" && getServerBackendUrl()) {
+    Object.assign(headers, getBackendServiceHeaders());
+    return headers;
+  }
 
+  const { accessToken, apiKey } = getTmdbCredentials();
   if (accessToken) {
     headers.Authorization = `Bearer ${accessToken}`;
     return headers;

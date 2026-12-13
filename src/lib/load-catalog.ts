@@ -1,5 +1,6 @@
 import { emptyCatalog, preloadMovies, resetPreloadMovies, type PreloadData } from "@/data/movies";
 import { getDemoCatalog } from "@/data/demo-catalog";
+import { fetchBackendJson, getServerBackendUrl, hasConfiguredBackend } from "@/lib/backend";
 import { isForceDemoCatalog } from "@/lib/tmdb-api-base";
 import { getTmdbCredentials } from "@/lib/tmdb-config";
 import { ensureTmdbHealth, isTmdbAvailable } from "@/lib/tmdb-health";
@@ -7,6 +8,7 @@ import { ensureTmdbHealth, isTmdbAvailable } from "@/lib/tmdb-health";
 // 12s budget: with 2 pages per endpoint (instead of 3), this is sufficient.
 // The demo catalog shows instantly on timeout — never block users for 45s.
 const CATALOG_BUDGET_MS = 12_000;
+const CATALOG_CACHE_KEY = "global:catalog:v2";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,7 +21,7 @@ export type CatalogLoadResult = {
 import { catalogCache, singleFlight } from "@/lib/app-cache";
 
 export async function loadCatalog(forceRefresh = false): Promise<CatalogLoadResult> {
-  const cacheKey = "global:catalog:v2";
+  const cacheKey = CATALOG_CACHE_KEY;
 
   if (!forceRefresh) {
     const cached = catalogCache.get(cacheKey);
@@ -38,15 +40,49 @@ export async function loadCatalog(forceRefresh = false): Promise<CatalogLoadResu
       }
       return payload;
     }
+
+    const expired = catalogCache.getAllowExpired(cacheKey);
+    if (expired) {
+      const payload = expired.data as CatalogLoadResult;
+      if (!payload.isDemo && payload.catalog.movies.length > 0) {
+        void singleFlight("bg:catalog", () =>
+          fetchCatalogRaw(true, true).then((res) => {
+            if (!res.isDemo && res.catalog.movies.length > 0) {
+              catalogCache.set(cacheKey, res);
+            }
+            return res;
+          }),
+        );
+        return payload;
+      }
+    }
   }
 
   return singleFlight(cacheKey, async () => {
     const res = await fetchCatalogRaw(forceRefresh);
     if (!res.isDemo && res.catalog.movies.length > 0) {
       catalogCache.set(cacheKey, res);
+      return res;
+    }
+    const prev = catalogCache.getAllowExpired(cacheKey)?.data as CatalogLoadResult | undefined;
+    if (prev && !prev.isDemo && prev.catalog.movies.length > 0) {
+      return prev;
     }
     return res;
   });
+}
+
+async function fetchCatalogFromBackend(force = false): Promise<CatalogLoadResult | null> {
+  try {
+    const path = force ? "/api/catalog/preload?force=1" : "/api/catalog/preload";
+    const data = await fetchBackendJson<CatalogLoadResult>(path, { timeoutMs: CATALOG_BUDGET_MS });
+    if (data && data.catalog && Array.isArray(data.catalog.movies) && data.catalog.movies.length > 0) {
+      return data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchCatalogRaw(force = false, background = false): Promise<CatalogLoadResult> {
@@ -59,11 +95,34 @@ async function fetchCatalogRaw(force = false, background = false): Promise<Catal
     };
   }
 
+  // Prefer backend-supplied catalog whenever BACKEND_URL (server) or backend proxy (browser) is active,
+  // or when local UI has no TMDB keys configured.
+  const useBackend =
+    typeof window === "undefined"
+      ? Boolean(getServerBackendUrl())
+      : hasConfiguredBackend() || !getTmdbCredentials().configured;
+
+  if (useBackend) {
+    const backendData = await fetchCatalogFromBackend(force);
+    if (backendData && !backendData.isDemo && backendData.catalog.movies.length > 0) {
+      return backendData;
+    }
+    if (typeof window === "undefined" && getServerBackendUrl()) {
+      return (
+        backendData ?? {
+          catalog: getDemoCatalog(),
+          catalogError: "Backend catalog temporarily unavailable — showing demo catalog.",
+          isDemo: true,
+        }
+      );
+    }
+  }
+
   if (!getTmdbCredentials().configured) {
     return {
       catalog: getDemoCatalog(),
       catalogError:
-        "TMDB API keys missing — showing demo catalog. Add VITE_TMDB_API_KEY to .env and restart dev.",
+        "Backend/TMDB not configured — showing demo catalog. Set BACKEND_URL in .env to load live catalog.",
       isDemo: true,
     };
   }

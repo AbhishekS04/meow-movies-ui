@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getServerBackendUrl, proxyRequestToBackend } from "@/lib/backend";
 import { getTmdbCredentials } from "@/lib/tmdb-config";
 import { LruCache, registerCacheClearer, singleFlight } from "@/lib/app-cache";
 import { getTrustedClientIp } from "@/lib/auth.server";
@@ -224,6 +225,11 @@ async function proxyTmdb(request: Request): Promise<Response> {
       { error: "Invalid TMDB path" },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
+  }
+
+  if (getServerBackendUrl()) {
+    const targetPath = suffix ? `/api/tmdb/${suffix}${incoming.search}` : `/api/tmdb${incoming.search}`;
+    return proxyRequestToBackend(request, targetPath);
   }
 
   const ip = getIp(request);

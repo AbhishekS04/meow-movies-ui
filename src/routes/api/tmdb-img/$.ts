@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getServerBackendUrl, proxyRequestToBackend } from "@/lib/backend";
 import { getTrustedClientIp } from "@/lib/auth.server";
 
 const TMDB_IMAGE_ORIGIN = "https://image.tmdb.org/t/p";
@@ -63,6 +64,10 @@ async function proxyTmdbImage(request: Request): Promise<Response> {
       { error: "Invalid TMDB image path" },
       { status: 400, headers: { "cache-control": "no-store" } },
     );
+  }
+
+  if (getServerBackendUrl()) {
+    return proxyRequestToBackend(request, `/api/tmdb-img/${subPath}`);
   }
 
   const ip = getTrustedClientIp(request);

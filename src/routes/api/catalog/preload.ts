@@ -16,7 +16,9 @@ export const Route = createFileRoute("/api/catalog/preload")({
             {
               "cache-control": data.isDemo
                 ? "no-store"
-                : "public, max-age=120, s-maxage=300, stale-while-revalidate=600",
+                : "public, max-age=120, s-maxage=1800, stale-while-revalidate=86400",
+              vary: "accept-encoding",
+              "x-cache-source": data.isDemo ? "demo" : "live",
             },
             `catalog-preload:${data.isDemo ? "demo" : "live"}:${data.catalog.movies.length}`,
           );

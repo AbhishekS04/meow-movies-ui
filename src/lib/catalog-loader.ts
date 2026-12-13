@@ -11,7 +11,7 @@
  */
 import type { Movie } from "@/data/movies";
 import { tmdbCircuit, metrics, singleFlight, registerCacheClearer } from "@/lib/app-cache";
-
+import { fetchBackendJson, getServerBackendUrl } from "@/lib/backend";
 import { getTmdbApiBase } from "@/lib/tmdb-api-base";
 
 // NOTE: getTmdbApiBase() is called at request time (not module-level) to avoid
@@ -268,6 +268,45 @@ export async function loadCatalogPage(opts: {
     // Check cache again inside the lock (another caller may have just filled it)
     const hit = pageCacheGet(cacheKey, ttl);
     if (hit) return hit;
+
+    // When BACKEND_URL is configured on server, delegate browse/search to backend so UI needs no TMDB keys
+    if (typeof window === "undefined" && getServerBackendUrl()) {
+      try {
+        if (isSearch) {
+          const sp = new URLSearchParams({
+            q: (opts.query ?? "").trim(),
+            type: isTv ? "tv" : "movie",
+            page: String(page),
+          });
+          const data = await fetchBackendJson<CatalogPage>(`/api/search?${sp.toString()}`, {
+            timeoutMs: 10_000,
+          });
+          if (!data.error) pageCacheSet(cacheKey, data);
+          return data;
+        }
+        const sp = new URLSearchParams({ endpoint, page: String(page) });
+        if (opts.sort) sp.set("sort", opts.sort);
+        if (opts.genre) sp.set("genre", opts.genre);
+        if (opts.year) sp.set("year", opts.year);
+        const data = await fetchBackendJson<TmdbPageResult>(`/api/catalog/browse?${sp.toString()}`, {
+          timeoutMs: 10_000,
+        });
+        const movies = (data.results ?? [])
+          .filter((r) => r.poster_path || r.backdrop_path)
+          .map((r) => mapTmdbItem(r, isTv ? "tv" : "movie"));
+        const result: CatalogPage = {
+          movies,
+          totalPages: Math.min(data.total_pages ?? 1, 500),
+          totalResults: data.total_results ?? 0,
+          page,
+        };
+        pageCacheSet(cacheKey, result);
+        return result;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to load catalog from backend";
+        return { movies: [], totalPages: 0, totalResults: 0, page, error: msg };
+      }
+    }
 
     const url = new URL(`${getTmdbApiBase()}/${endpoint}`);
     url.searchParams.set("page", String(page));

@@ -1,4 +1,5 @@
 import { getCustomTmdbApiBase, getTmdbApiBase, isForceDemoCatalog } from "@/lib/tmdb-api-base";
+import { getBackendServiceHeaders, getServerBackendUrl } from "@/lib/backend";
 import { getTmdbCredentials } from "@/lib/tmdb-config";
 
 const HEALTHY_COOLDOWN_MS = 5 * 60 * 1000;
@@ -34,7 +35,11 @@ function resolvePingUrl(): string {
 function pingHeaders(): HeadersInit {
   const { accessToken } = getTmdbCredentials();
   const headers: Record<string, string> = { accept: "application/json" };
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  if (typeof window === "undefined" && getServerBackendUrl()) {
+    Object.assign(headers, getBackendServiceHeaders());
+  } else if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
   return headers;
 }
 
@@ -55,7 +60,8 @@ export class TmdbUnavailableError extends Error {
 }
 
 function isClientProxyMode(): boolean {
-  return typeof window !== "undefined" && !getCustomTmdbApiBase();
+  if (typeof window !== "undefined" && !getCustomTmdbApiBase()) return true;
+  return typeof window === "undefined" && Boolean(getServerBackendUrl());
 }
 
 /** True when we should skip TMDB calls (cached down state). */

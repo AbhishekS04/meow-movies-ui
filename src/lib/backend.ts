@@ -114,6 +114,135 @@ export function resolveApiUrl(path: string): string {
   return normalized;
 }
 
+export class BackendHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "BackendHttpError";
+  }
+}
+
+export async function fetchBackendJson<T>(
+  path: string,
+  options?: { timeoutMs?: number; headers?: HeadersInit; signal?: AbortSignal },
+): Promise<T> {
+  const url = resolveApiUrl(path);
+  if (!url) {
+    throw new Error("Backend not configured");
+  }
+  const headers = new Headers(options?.headers);
+  if (!headers.has("accept")) headers.set("accept", "application/json");
+  const serviceHeaders = getBackendServiceHeaders();
+  for (const [k, v] of Object.entries(serviceHeaders)) {
+    if (!headers.has(k)) headers.set(k, v);
+  }
+  const timeoutMs = options?.timeoutMs ?? 12_000;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const signal =
+    options?.signal && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([options.signal, timeoutSignal])
+      : (options?.signal ?? timeoutSignal);
+
+  const res = await fetch(url, { headers, signal });
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});
+    throw new BackendHttpError(res.status, `Backend ${res.status} for ${path}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+const FORWARD_REQ_HEADERS = [
+  "accept",
+  "content-type",
+  "range",
+  "if-none-match",
+  "if-modified-since",
+  "authorization",
+  "x-admin-password",
+  "x-request-id",
+  "user-agent",
+];
+
+const FORWARD_RES_HEADERS = [
+  "content-type",
+  "cache-control",
+  "etag",
+  "vary",
+  "x-cache-source",
+  "x-cached-at",
+  "x-proxy-cache",
+  "x-request-id",
+  "content-disposition",
+  "content-security-policy",
+  "access-control-allow-origin",
+  "x-content-type-options",
+  "retry-after",
+];
+
+export async function proxyRequestToBackend(
+  request: Request,
+  pathWithSearch: string,
+): Promise<Response> {
+  const backendUrl = getServerBackendUrl();
+  if (!backendUrl) {
+    return Response.json(
+      { error: "Backend not configured" },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
+
+  const normalized = pathWithSearch.startsWith("/") ? pathWithSearch : `/${pathWithSearch}`;
+  const target = `${backendUrl}${normalized}`;
+  const headers = new Headers();
+
+  for (const name of FORWARD_REQ_HEADERS) {
+    const val = request.headers.get(name);
+    if (val) headers.set(name, val);
+  }
+  const serviceHeaders = getBackendServiceHeaders();
+  for (const [k, v] of Object.entries(serviceHeaders)) {
+    headers.set(k, v);
+  }
+
+  const clientIp =
+    request.headers.get("x-forwarded-for") || request.headers.get("cf-connecting-ip");
+  if (clientIp) headers.set("x-forwarded-for", clientIp);
+
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  try {
+    const upstreamRes = await fetch(target, {
+      method: request.method,
+      headers,
+      body: hasBody ? request.body : undefined,
+      // @ts-expect-error Node/Undici duplex option when forwarding ReadableStream bodies
+      duplex: hasBody ? "half" : undefined,
+      signal: request.signal,
+    });
+
+    const outHeaders = new Headers();
+    for (const name of FORWARD_RES_HEADERS) {
+      const val = upstreamRes.headers.get(name);
+      if (val) outHeaders.set(name, val);
+    }
+
+    return new Response(request.method === "HEAD" ? null : upstreamRes.body, {
+      status: upstreamRes.status,
+      statusText: upstreamRes.statusText,
+      headers: outHeaders,
+    });
+  } catch (err) {
+    return Response.json(
+      {
+        error: "Backend unreachable",
+        detail: err instanceof Error ? err.message : "Network error",
+      },
+      { status: 502, headers: { "cache-control": "no-store" } },
+    );
+  }
+}
+
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const url = resolveApiUrl(path);
   if (!url) {

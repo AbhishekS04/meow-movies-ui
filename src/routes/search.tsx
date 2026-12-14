@@ -171,15 +171,21 @@ export const Route = createFileRoute("/search")({
   loaderDeps: ({ search }) => ({ type: search.type }),
   loader: async ({ deps }): Promise<CatalogPage> => {
     const endpoint = deps.type === "tv" ? "tv/popular" : "movie/popular";
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
         loadCatalogPage({ endpoint, page: 1 }),
-        new Promise<CatalogPage>((r) =>
-          setTimeout(() => r({ movies: [], totalPages: 0, totalResults: 0, page: 1 }), 3_000),
-        ),
+        new Promise<CatalogPage>((r) => {
+          timer = setTimeout(
+            () => r({ movies: [], totalPages: 0, totalResults: 0, page: 1 }),
+            6_000,
+          );
+        }),
       ]);
     } catch {
       return { movies: [], totalPages: 0, totalResults: 0, page: 1 };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   },
   component: SearchPage,

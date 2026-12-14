@@ -228,7 +228,9 @@ async function proxyTmdb(request: Request): Promise<Response> {
   }
 
   if (getServerBackendUrl()) {
-    const targetPath = suffix ? `/api/tmdb/${suffix}${incoming.search}` : `/api/tmdb${incoming.search}`;
+    const targetPath = suffix
+      ? `/api/tmdb/${suffix}${incoming.search}`
+      : `/api/tmdb${incoming.search}`;
     return proxyRequestToBackend(request, targetPath);
   }
 

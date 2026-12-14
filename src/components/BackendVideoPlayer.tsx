@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Maximize2, Minimize2, Play, Pause, Tv } from "lucide-react";
+import {
+  AlertTriangle,
+  ExternalLink,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Play,
+  Pause,
+  RotateCcw,
+  Tv,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPublicPlayerOrigin } from "@/lib/backend";
 
@@ -46,6 +56,9 @@ export function BackendVideoPlayer({
 
   const playerOrigin = getPublicPlayerOrigin();
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [playerReady, setPlayerReady] = useState(false);
+  const [embedStalled, setEmbedStalled] = useState(false);
+  const [useDemoFallback, setUseDemoFallback] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [demoPlaying, setDemoPlaying] = useState(false);
 
@@ -67,9 +80,36 @@ export function BackendVideoPlayer({
     return qs ? `${base}?${qs}` : base;
   }, [playerOrigin, mediaType, id, title, season, episode, imdbId, partyMode]);
 
+  const directWatchUrl = useMemo(() => {
+    if (!playerOrigin) return "";
+    if (mediaType === "tv") {
+      const qs = new URLSearchParams();
+      if (season) qs.set("season", String(season));
+      if (episode) qs.set("episode", String(episode));
+      const s = qs.toString();
+      return `${playerOrigin}/watch/tv/${encodeURIComponent(id)}${s ? `?${s}` : ""}`;
+    }
+    return `${playerOrigin}/watch/${encodeURIComponent(id)}`;
+  }, [playerOrigin, mediaType, id, season, episode]);
+
   useEffect(() => {
     setIframeLoaded(false);
+    setPlayerReady(false);
+    setEmbedStalled(false);
+    setUseDemoFallback(false);
   }, [embedSrc]);
+
+  // If the iframe finishes loading (or stalls) without emitting meow-player ready
+  // (e.g. an older failover backend where /player/* returns 404 or blocks framing),
+  // surface direct-watch & demo fallback controls instead of a silent black frame.
+  useEffect(() => {
+    if (!embedSrc || useDemoFallback || playerReady) return;
+    const waitMs = iframeLoaded ? 3_500 : 8_000;
+    const timer = setTimeout(() => {
+      setEmbedStalled(true);
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [embedSrc, useDemoFallback, playerReady, iframeLoaded]);
 
   useEffect(() => {
     if (!playerOrigin) return;
@@ -81,7 +121,15 @@ export function BackendVideoPlayer({
     }
 
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== allowedOrigin) return;
+      const isExpectedWindow =
+        Boolean(iframeRef.current?.contentWindow) &&
+        event.source === iframeRef.current?.contentWindow;
+      const isHttpOrigin =
+        event.origin.startsWith("https://") || event.origin.startsWith("http://");
+      // Allow both exact playerOrigin and 307-redirected target window (e.g. Vercel -> Coolify/Netlify)
+      if (event.origin !== allowedOrigin && !(isExpectedWindow && isHttpOrigin)) {
+        return;
+      }
       const data = event.data as {
         source?: string;
         type?: string;
@@ -93,6 +141,8 @@ export function BackendVideoPlayer({
 
       if (data.type === "ready") {
         setIframeLoaded(true);
+        setPlayerReady(true);
+        setEmbedStalled(false);
         onPlayerReady?.();
       } else if (data.type === "playing") {
         onEmbedPlay?.(data.currentTime, data.duration);
@@ -147,7 +197,7 @@ export function BackendVideoPlayer({
   }, [toggleFullscreen]);
 
   // ── Live Hosted Player (served by meow-movies-backend) ──────────────────────
-  if (embedSrc) {
+  if (embedSrc && !useDemoFallback) {
     return (
       <div ref={containerRef} className="relative w-full overflow-visible">
         {/* Deterministic 46px header + exact 16:9 video frame height without JS resize loops */}
@@ -161,6 +211,40 @@ export function BackendVideoPlayer({
             <div className="flex flex-col items-center gap-3 text-center px-4">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-xs text-white/70">Connecting to playback engine…</p>
+            </div>
+          </div>
+        )}
+
+        {embedStalled && !playerReady && (
+          <div className="absolute inset-x-3 bottom-3 z-20 rounded-2xl bg-black/85 backdrop-blur-xl border border-amber-400/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xl">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0" />
+              <p className="text-xs text-white/85">
+                Embedded player did not respond. You can open the stream directly or preview demo
+                playback.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {directWatchUrl && (
+                <a
+                  href={directWatchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white text-black text-xs font-semibold hover:bg-white/90 transition"
+                >
+                  <span>Open Stream</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-8 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs"
+                onClick={() => setUseDemoFallback(true)}
+              >
+                Demo Preview
+              </Button>
             </div>
           </div>
         )}
@@ -180,7 +264,7 @@ export function BackendVideoPlayer({
     );
   }
 
-  // ── Contributor Demo Player (when BACKEND_URL is not configured) ──────────
+  // ── Contributor Demo Player (when BACKEND_URL is not configured or fallback active) ──
   return (
     <div
       ref={containerRef}
@@ -212,6 +296,22 @@ export function BackendVideoPlayer({
       </div>
 
       <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        {embedSrc && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="h-8 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/15 text-xs gap-1.5"
+            onClick={() => {
+              setUseDemoFallback(false);
+              setEmbedStalled(false);
+              setIframeLoaded(false);
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Retry Player
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"

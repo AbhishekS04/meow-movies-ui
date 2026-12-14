@@ -22,7 +22,7 @@ const LS_TTL_MS = 1000 * 60 * 60 * 24;
 const LS_PREFIX = "tmdb-cache:v1:";
 const MAX_CONCURRENCY = 12;
 const MAX_WAIT_QUEUE = 100;
-const FETCH_TIMEOUT_MS = 10_000;
+const FETCH_TIMEOUT_MS = 15_000;
 const MAX_NETWORK_RETRIES = 3;
 const MAX_RETRY_AFTER_MS = 10_000;
 

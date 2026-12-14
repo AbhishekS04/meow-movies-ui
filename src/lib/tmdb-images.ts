@@ -63,15 +63,22 @@ export function tmdbImageCandidates(
   const add = (p: string | null | undefined, size: TmdbImageSize) => {
     const url = tmdbImageUrl(p, size);
     if (!url || seen.has(url)) return;
+    const proxied = url.replace(`${TMDB_IMG_HOST}/`, "/api/tmdb-img/");
     if (typeof window !== "undefined" && import.meta.env.DEV) {
-      const proxied = url.replace(`${TMDB_IMG_HOST}/`, "/api/tmdb-img/");
       if (!seen.has(proxied)) {
         seen.add(proxied);
         urls.push(proxied);
       }
+      seen.add(url);
+      urls.push(url);
+      return;
     }
     seen.add(url);
     urls.push(url);
+    if (typeof window !== "undefined" && !seen.has(proxied)) {
+      seen.add(proxied);
+      urls.push(proxied);
+    }
   };
 
   const primary = normalizeTmdbPath(path);

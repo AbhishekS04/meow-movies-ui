@@ -181,6 +181,8 @@ const FORWARD_RES_HEADERS = [
   "retry-after",
 ];
 
+const MAX_PROXY_BODY_BYTES = 2 * 1024 * 1024;
+
 export async function proxyRequestToBackend(
   request: Request,
   pathWithSearch: string,
@@ -211,15 +213,55 @@ export async function proxyRequestToBackend(
   if (clientIp) headers.set("x-forwarded-for", clientIp);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  let bodyBuffer: ArrayBuffer | undefined;
+  if (hasBody) {
+    const declaredLen = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declaredLen) && declaredLen > MAX_PROXY_BODY_BYTES) {
+      return Response.json(
+        { error: "Request payload too large" },
+        { status: 413, headers: { "cache-control": "no-store" } },
+      );
+    }
+    try {
+      // Buffer request body so 307/308 failover redirects can replay POST/PUT/PATCH bodies cleanly
+      bodyBuffer = await request.arrayBuffer();
+      if (bodyBuffer.byteLength > MAX_PROXY_BODY_BYTES) {
+        return Response.json(
+          { error: "Request payload too large" },
+          { status: 413, headers: { "cache-control": "no-store" } },
+        );
+      }
+    } catch {
+      return Response.json(
+        { error: "Invalid request body" },
+        { status: 400, headers: { "cache-control": "no-store" } },
+      );
+    }
+  }
+
   try {
     const upstreamRes = await fetch(target, {
       method: request.method,
       headers,
-      body: hasBody ? request.body : undefined,
-      // @ts-expect-error Node/Undici duplex option when forwarding ReadableStream bodies
-      duplex: hasBody ? "half" : undefined,
+      body: hasBody ? bodyBuffer : undefined,
       signal: request.signal,
     });
+
+    const upstreamContentType = upstreamRes.headers.get("content-type") ?? "";
+    if (
+      normalized.startsWith("/api/") &&
+      upstreamRes.status >= 400 &&
+      upstreamContentType.includes("text/html")
+    ) {
+      void upstreamRes.body?.cancel().catch(() => {});
+      return Response.json(
+        {
+          error: `Backend endpoint unavailable (HTTP ${upstreamRes.status})`,
+          status: upstreamRes.status,
+        },
+        { status: upstreamRes.status, headers: { "cache-control": "no-store" } },
+      );
+    }
 
     const outHeaders = new Headers();
     for (const name of FORWARD_RES_HEADERS) {

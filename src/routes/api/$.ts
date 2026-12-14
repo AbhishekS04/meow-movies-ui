@@ -120,7 +120,38 @@ function handleDemoFallback(splat: string, url: URL, method: string): Response {
   }
 
   if (clean === "recommendations") {
-    return Response.json({ items: catalog.movies.slice(0, 12), isDemo: true });
+    const mode = url.searchParams.get("mode") || "item";
+    const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
+    if (mode === "discover") {
+      return Response.json({
+        candidates: catalog.movies.slice(0, 14).map((m) => ({
+          ...m,
+          mediaType: m.mediaType ?? type,
+          sources: ["catalog"],
+          sourceRanks: { catalog: 0 },
+        })),
+        isDemo: true,
+      });
+    }
+    const id = url.searchParams.get("id") || "";
+    const seedMovie = (id ? getDemoMovieById(id) : null) ?? catalog.movies[0];
+    return Response.json({
+      seed: {
+        ...seedMovie,
+        mediaType: seedMovie.mediaType ?? type,
+      },
+      candidates: catalog.movies
+        .filter((m) => m.id !== seedMovie.id)
+        .slice(0, 14)
+        .map((m, idx) => ({
+          ...m,
+          mediaType: m.mediaType ?? type,
+          sources: ["catalog"],
+          sourceRanks: { catalog: idx },
+        })),
+      collection: null,
+      isDemo: true,
+    });
   }
 
   if (clean === "analytics/config") {

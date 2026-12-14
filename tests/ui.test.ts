@@ -298,7 +298,11 @@ describe("MeowMovies UI Suite", () => {
       const browsePage = await loadCatalogPage({ endpoint: "movie/popular", page: 1 });
       expect(browsePage.movies[0]?.title).toBe("Browse From Backend");
 
-      const searchPage = await loadCatalogPage({ endpoint: "search/movie", query: "test", page: 1 });
+      const searchPage = await loadCatalogPage({
+        endpoint: "search/movie",
+        query: "test",
+        page: 1,
+      });
       expect(searchPage.movies[0]?.title).toBe("Search From Backend");
 
       const movieDetail = await getDetail("999", true);
@@ -332,6 +336,152 @@ describe("MeowMovies UI Suite", () => {
       if (prevTok === undefined) delete process.env.VITE_TMDB_ACCESS_TOKEN;
       else process.env.VITE_TMDB_ACCESS_TOKEN = prevTok;
       server.stop(true);
+    }
+  });
+
+  it("falls back to backend /api/tmdb when /api/catalog/preload returns 404 and handles POST 307 redirects", async () => {
+    const sampleMovie = {
+      id: 550,
+      title: "Fight Club",
+      overview: "Test movie",
+      release_date: "1999-10-15",
+      vote_average: 8.4,
+      vote_count: 25000,
+      backdrop_path: "/b.jpg",
+      poster_path: "/p.jpg",
+      genre_ids: [18],
+      original_language: "en",
+    };
+
+    const targetServer = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const url = new URL(req.url);
+        if (url.pathname === "/api/analytics/ingest" && req.method === "POST") {
+          const body = await req.json();
+          return Response.json({ ok: true, echoed: body });
+        }
+        return Response.json({ ok: true });
+      },
+    });
+
+    const redirectorServer = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url);
+        if (url.pathname === "/api/catalog/preload") {
+          return new Response("<!DOCTYPE html><html>404</html>", {
+            status: 404,
+            headers: { "content-type": "text/html" },
+          });
+        }
+        if (url.pathname === "/api/downloads/find") {
+          return new Response("<!DOCTYPE html><html>404</html>", {
+            status: 404,
+            headers: { "content-type": "text/html" },
+          });
+        }
+        if (url.pathname === "/api/analytics/ingest") {
+          return new Response(null, {
+            status: 307,
+            headers: { Location: `${targetServer.url.origin}/api/analytics/ingest` },
+          });
+        }
+        if (url.pathname === "/api/tmdb/configuration") {
+          return Response.json({ images: { base_url: "https://image.tmdb.org/t/p/" } });
+        }
+        if (
+          url.pathname === "/api/tmdb/genre/movie/list" ||
+          url.pathname === "/api/tmdb/genre/tv/list"
+        ) {
+          return Response.json({ genres: [{ id: 18, name: "Drama" }] });
+        }
+        if (url.pathname.startsWith("/api/tmdb/trending/tv")) {
+          return Response.json({
+            page: 1,
+            total_pages: 1,
+            results: [
+              {
+                id: 1396,
+                name: "Breaking Bad",
+                overview: "Test show",
+                first_air_date: "2008-01-20",
+                vote_average: 8.9,
+                vote_count: 10000,
+                backdrop_path: "/tvb.jpg",
+                poster_path: "/tvp.jpg",
+                genre_ids: [18],
+                original_language: "en",
+              },
+            ],
+          });
+        }
+        if (url.pathname.startsWith("/api/tmdb/")) {
+          return Response.json({ page: 1, total_pages: 1, results: [sampleMovie] });
+        }
+        return Response.json({ ok: true });
+      },
+    });
+
+    const savedWindow = (globalThis as any).window;
+    const prevBackend = process.env.BACKEND_URL;
+    const prevKey = process.env.VITE_TMDB_API_KEY;
+    const prevTok = process.env.VITE_TMDB_ACCESS_TOKEN;
+
+    try {
+      (globalThis as any).window = undefined;
+      process.env.BACKEND_URL = redirectorServer.url.origin;
+      delete process.env.VITE_TMDB_API_KEY;
+      delete process.env.VITE_TMDB_ACCESS_TOKEN;
+
+      const { clearAllAppCaches } = await import("../src/lib/app-cache");
+      const { loadCatalog, resetCatalogLoaderState } = await import("../src/lib/load-catalog");
+      const { resetPreloadMovies } = await import("../src/data/movies");
+      const { resetTmdbHealthState } = await import("../src/lib/tmdb-health");
+      const { proxyRequestToBackend } = await import("../src/lib/backend");
+
+      clearAllAppCaches();
+      resetPreloadMovies();
+      resetTmdbHealthState();
+      resetCatalogLoaderState();
+
+      const cat = await loadCatalog(true);
+      expect(cat.isDemo).toBe(false);
+      expect(cat.catalogError).toBeNull();
+      expect(cat.catalog.movies.some((m) => m.title === "Fight Club")).toBe(true);
+      expect(cat.catalog.rows.length).toBeGreaterThan(0);
+
+      const postRes = await proxyRequestToBackend(
+        new Request("http://localhost:8080/api/analytics/ingest", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ events: [{ id: 1 }] }),
+        }),
+        "/api/analytics/ingest",
+      );
+      expect(postRes.status).toBe(200);
+      const postJson = (await postRes.json()) as { ok: boolean; echoed: { events: unknown[] } };
+      expect(postJson.ok).toBe(true);
+      expect(postJson.echoed.events.length).toBe(1);
+
+      const htmlErrRes = await proxyRequestToBackend(
+        new Request("http://localhost:8080/api/downloads/find?title=Test"),
+        "/api/downloads/find?title=Test",
+      );
+      expect(htmlErrRes.status).toBe(404);
+      expect(htmlErrRes.headers.get("content-type")).toContain("application/json");
+      const htmlErrJson = (await htmlErrRes.json()) as { error: string };
+      expect(htmlErrJson.error).toContain("404");
+    } finally {
+      (globalThis as any).window = savedWindow;
+      if (prevBackend === undefined) delete process.env.BACKEND_URL;
+      else process.env.BACKEND_URL = prevBackend;
+      if (prevKey === undefined) delete process.env.VITE_TMDB_API_KEY;
+      else process.env.VITE_TMDB_API_KEY = prevKey;
+      if (prevTok === undefined) delete process.env.VITE_TMDB_ACCESS_TOKEN;
+      else process.env.VITE_TMDB_ACCESS_TOKEN = prevTok;
+      redirectorServer.stop(true);
+      targetServer.stop(true);
     }
   });
 });

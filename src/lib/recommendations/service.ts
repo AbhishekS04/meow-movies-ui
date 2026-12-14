@@ -396,7 +396,10 @@ export async function getItemRecommendations(opts: {
               headers: { accept: "application/json" },
             });
       if (res.ok) {
-        bundle = (await res.json()) as ItemRecommendationBundle;
+        const raw = (await res.json()) as Partial<ItemRecommendationBundle> | null;
+        if (raw && raw.seed && Array.isArray(raw.candidates)) {
+          bundle = raw as ItemRecommendationBundle;
+        }
       }
     } catch {
       // Fallback to direct TMDB / local catalog below

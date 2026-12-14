@@ -1,14 +1,27 @@
 import { emptyCatalog, preloadMovies, resetPreloadMovies, type PreloadData } from "@/data/movies";
 import { getDemoCatalog } from "@/data/demo-catalog";
-import { fetchBackendJson, getServerBackendUrl, hasConfiguredBackend } from "@/lib/backend";
+import {
+  BackendHttpError,
+  fetchBackendJson,
+  getServerBackendUrl,
+  hasConfiguredBackend,
+} from "@/lib/backend";
 import { isForceDemoCatalog } from "@/lib/tmdb-api-base";
 import { getTmdbCredentials } from "@/lib/tmdb-config";
 import { ensureTmdbHealth, isTmdbAvailable } from "@/lib/tmdb-health";
 
-// 12s budget: with 2 pages per endpoint (instead of 3), this is sufficient.
-// The demo catalog shows instantly on timeout — never block users for 45s.
-const CATALOG_BUDGET_MS = 12_000;
+// Budget for building the home catalog from TMDB (direct or via backend /api/tmdb proxy).
+// Demo catalog shows instantly on timeout — never block users indefinitely.
+const CATALOG_BUDGET_MS = 20_000;
+const BACKEND_PRELOAD_TIMEOUT_MS = 5_000;
+const BACKEND_PRELOAD_UNSUPPORTED_TTL_MS = 5 * 60_000;
 const CATALOG_CACHE_KEY = "global:catalog:v2";
+
+let backendPreloadUnsupportedUntil = 0;
+
+export function resetCatalogLoaderState(): void {
+  backendPreloadUnsupportedUntil = 0;
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -72,15 +85,36 @@ export async function loadCatalog(forceRefresh = false): Promise<CatalogLoadResu
   });
 }
 
-async function fetchCatalogFromBackend(force = false): Promise<CatalogLoadResult | null> {
+async function fetchCatalogFromBackend(
+  force = false,
+  background = false,
+): Promise<CatalogLoadResult | null> {
+  if ((!force || background) && Date.now() < backendPreloadUnsupportedUntil) {
+    return null;
+  }
   try {
     const path = force ? "/api/catalog/preload?force=1" : "/api/catalog/preload";
-    const data = await fetchBackendJson<CatalogLoadResult>(path, { timeoutMs: CATALOG_BUDGET_MS });
-    if (data && data.catalog && Array.isArray(data.catalog.movies) && data.catalog.movies.length > 0) {
+    const data = await fetchBackendJson<CatalogLoadResult>(path, {
+      timeoutMs: BACKEND_PRELOAD_TIMEOUT_MS,
+    });
+    if (
+      data &&
+      !data.isDemo &&
+      data.catalog &&
+      Array.isArray(data.catalog.movies) &&
+      data.catalog.movies.length > 0
+    ) {
+      backendPreloadUnsupportedUntil = 0;
       return data;
     }
     return null;
-  } catch {
+  } catch (err) {
+    if (
+      err instanceof BackendHttpError &&
+      (err.status === 404 || err.status === 405 || err.status === 406 || err.status === 501)
+    ) {
+      backendPreloadUnsupportedUntil = Date.now() + BACKEND_PRELOAD_UNSUPPORTED_TTL_MS;
+    }
     return null;
   }
 }
@@ -95,30 +129,24 @@ async function fetchCatalogRaw(force = false, background = false): Promise<Catal
     };
   }
 
-  // Prefer backend-supplied catalog whenever BACKEND_URL (server) or backend proxy (browser) is active,
-  // or when local UI has no TMDB keys configured.
+  // Prefer backend-supplied preloaded catalog whenever BACKEND_URL (server) or backend proxy
+  // (browser) is active. If `/api/catalog/preload` is unavailable (e.g. 404 on an older
+  // failover backend), fall through to preloadMovies() via `${BACKEND_URL}/api/tmdb`.
+  const serverBackend = typeof window === "undefined" ? getServerBackendUrl() : "";
   const useBackend =
     typeof window === "undefined"
-      ? Boolean(getServerBackendUrl())
+      ? Boolean(serverBackend)
       : hasConfiguredBackend() || !getTmdbCredentials().configured;
 
   if (useBackend) {
-    const backendData = await fetchCatalogFromBackend(force);
+    const backendData = await fetchCatalogFromBackend(force, background);
     if (backendData && !backendData.isDemo && backendData.catalog.movies.length > 0) {
       return backendData;
     }
-    if (typeof window === "undefined" && getServerBackendUrl()) {
-      return (
-        backendData ?? {
-          catalog: getDemoCatalog(),
-          catalogError: "Backend catalog temporarily unavailable — showing demo catalog.",
-          isDemo: true,
-        }
-      );
-    }
   }
 
-  if (!getTmdbCredentials().configured) {
+  const hasProxyOrBackend = typeof window !== "undefined" || Boolean(serverBackend);
+  if (!hasProxyOrBackend && !getTmdbCredentials().configured) {
     return {
       catalog: getDemoCatalog(),
       catalogError:
@@ -131,8 +159,9 @@ async function fetchCatalogRaw(force = false, background = false): Promise<Catal
   if (!tmdbOk) {
     return {
       catalog: getDemoCatalog(),
-      catalogError:
-        "Cannot reach api.themoviedb.org from this network. Showing demo catalog (posters still work).",
+      catalogError: serverBackend
+        ? "Backend catalog temporarily unavailable — showing demo catalog."
+        : "Cannot reach api.themoviedb.org from this network. Showing demo catalog (posters still work).",
       isDemo: true,
     };
   }

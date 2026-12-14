@@ -4,7 +4,7 @@ import { getTmdbCredentials } from "@/lib/tmdb-config";
 
 const HEALTHY_COOLDOWN_MS = 5 * 60 * 1000;
 const OFFLINE_COOLDOWN_MS = 5_000;
-const PING_TIMEOUT_MS = 2_500;
+const PING_TIMEOUT_MS = 6_000;
 
 type HealthState = "unknown" | "up" | "down";
 

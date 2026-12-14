@@ -288,9 +288,12 @@ export async function loadCatalogPage(opts: {
         if (opts.sort) sp.set("sort", opts.sort);
         if (opts.genre) sp.set("genre", opts.genre);
         if (opts.year) sp.set("year", opts.year);
-        const data = await fetchBackendJson<TmdbPageResult>(`/api/catalog/browse?${sp.toString()}`, {
-          timeoutMs: 10_000,
-        });
+        const data = await fetchBackendJson<TmdbPageResult>(
+          `/api/catalog/browse?${sp.toString()}`,
+          {
+            timeoutMs: 10_000,
+          },
+        );
         const movies = (data.results ?? [])
           .filter((r) => r.poster_path || r.backdrop_path)
           .map((r) => mapTmdbItem(r, isTv ? "tv" : "movie"));
